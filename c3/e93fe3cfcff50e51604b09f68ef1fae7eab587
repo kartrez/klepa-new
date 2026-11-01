@@ -1,0 +1,71 @@
+packages/kilo-vscode/webview-ui/src/styles/welcome.css
+  s_86b33b2346436e::t_7c61592305a531 17-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.67",
+  "base_commit_sha": "c3e93fe3cfcff50e51604b09f68ef1fae7eab587",
+  "prompts": {},
+  "sessions": {
+    "s_86b33b2346436e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a195ab-730c-7b13-a499-6765704a3738",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "azhaliazouski <azhaliazouski@marfa-tech.com>",
+      "usage": [
+        {
+          "model": "gpt-6.1-terra",
+          "input_tokens": 116571,
+          "output_tokens": 22411,
+          "cache_read_tokens": 9708800,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 0,
+          "assistant_messages": 101,
+          "turns": 12,
+          "ai_wall_ms": 420549,
+          "first_ts": "2026-11-01T05:54:46.736Z",
+          "last_ts": "2026-11-01T06:46:31.488Z",
+          "session_total_output_tokens": 22411
+        }
+      ],
+      "tools": [
+        {
+          "tool": "exec",
+          "model": "gpt-6.1-terra",
+          "calls": 83,
+          "result_chars": 214516,
+          "result_input_tokens": 72244,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 20622
+        },
+        {
+          "tool": "js",
+          "model": "gpt-6.1-terra",
+          "calls": 6,
+          "result_chars": 62509,
+          "result_input_tokens": 17470,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 329
+        },
+        {
+          "tool": "wait",
+          "model": "gpt-6.1-terra",
+          "calls": 2,
+          "result_chars": 648,
+          "result_input_tokens": 2537,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 111
+        }
+      ],
+      "context_at_start_tokens": 29876,
+      "accepted_lines": 7,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "6bb35f1b-13de-4f29-82d6-96fc6b3ae5f8"
+}
