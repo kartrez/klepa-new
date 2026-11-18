@@ -1,0 +1,114 @@
+packages/kilo-vscode/tests/unit/attention.test.ts
+  s_adebdd9ebe364c::t_55de3507bbd9ed 1,22-23,26,47,62,119-120,130
+packages/kilo-vscode/src/services/cli-invitation.ts
+  s_adebdd9ebe364c::t_d36e9aa8c7ffa7 1-29
+packages/kilo-vscode/tests/unit/cli-invitation.test.ts
+  s_adebdd9ebe364c::t_55de3507bbd9ed 1-34
+packages/kilo-vscode/package.json
+  s_adebdd9ebe364c::t_2a5e7cfec3cc2d 5
+packages/kilo-vscode/src/services/attention/service.ts
+  s_adebdd9ebe364c::t_d36e9aa8c7ffa7 16,115
+.changeset/klepa-terminal-invitation.md
+  s_adebdd9ebe364c::t_d36e9aa8c7ffa7 1-5
+packages/kilo-vscode/src/extension.ts
+  s_adebdd9ebe364c::t_9fe5d460bd9699 184-189,193-194
+  s_adebdd9ebe364c::t_d36e9aa8c7ffa7 20,182-183,190-191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.68",
+  "base_commit_sha": "c4d569afb9c10b72f8003b144e877de1e3cbd200",
+  "prompts": {},
+  "sessions": {
+    "s_adebdd9ebe364c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1ed47-83e4-7422-bc6a-247e5c017d96",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "azhaliazouski <azhaliazouski@marfa-tech.com>",
+      "usage": [
+        {
+          "model": "gpt-6.2-astra",
+          "input_tokens": 635978,
+          "output_tokens": 127928,
+          "cache_read_tokens": 40424960,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 0,
+          "assistant_messages": 290,
+          "turns": 11,
+          "ai_wall_ms": 4896380,
+          "first_ts": "2026-11-18T06:11:35.141Z",
+          "last_ts": "2026-11-18T08:24:56.454Z",
+          "session_total_output_tokens": 127928
+        }
+      ],
+      "tools": [
+        {
+          "tool": "exec",
+          "model": "gpt-6.2-astra",
+          "calls": 263,
+          "result_chars": 1436510,
+          "result_input_tokens": 538146,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 116271
+        },
+        {
+          "tool": "js",
+          "model": "gpt-6.2-astra",
+          "calls": 5,
+          "result_chars": 30764,
+          "result_input_tokens": 7050,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 401
+        },
+        {
+          "tool": "request_user_input_async",
+          "model": "gpt-6.2-astra",
+          "calls": 1,
+          "result_chars": 17,
+          "result_input_tokens": 280,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 199
+        },
+        {
+          "tool": "send_message_to_user_async",
+          "model": "gpt-6.2-astra",
+          "calls": 1,
+          "result_chars": 17,
+          "result_input_tokens": 406,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 291
+        },
+        {
+          "tool": "spawn_agent",
+          "model": "gpt-6.2-astra",
+          "calls": 1,
+          "result_chars": 34,
+          "result_input_tokens": 347,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 262
+        },
+        {
+          "tool": "wait",
+          "model": "gpt-6.2-astra",
+          "calls": 11,
+          "result_chars": 2319,
+          "result_input_tokens": 2014,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 553
+        }
+      ],
+      "context_at_start_tokens": 37807,
+      "accepted_lines": 93,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "6bb35f1b-13de-4f29-82d6-96fc6b3ae5f8"
+}
