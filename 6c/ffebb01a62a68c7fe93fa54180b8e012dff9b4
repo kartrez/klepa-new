@@ -1,0 +1,78 @@
+packages/opencode/src/kilocode/tool/generate-image.ts
+  s_38165fb8e0fac0::t_ce697ac8f5c3f8 21-22,25
+packages/opencode/test/kilocode/tool/generate-image.test.ts
+  s_38165fb8e0fac0::t_ce697ac8f5c3f8 124
+packages/core/src/v1/config/config.ts
+  s_38165fb8e0fac0::t_ce697ac8f5c3f8 286
+.changeset/nano-banana-default.md
+  s_38165fb8e0fac0::t_ce697ac8f5c3f8 1-2,4-6
+  s_38165fb8e0fac0::t_2e3553331aec29 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.68",
+  "base_commit_sha": "6cffebb01a62a68c7fe93fa54180b8e012dff9b4",
+  "prompts": {},
+  "sessions": {
+    "s_38165fb8e0fac0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1eed7-fb8b-7f21-abdb-00dc275137fa",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "azhaliazouski <azhaliazouski@marfa-tech.com>",
+      "usage": [
+        {
+          "model": "gpt-6.2-astra",
+          "input_tokens": 183287,
+          "output_tokens": 27213,
+          "cache_read_tokens": 9256576,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 0,
+          "assistant_messages": 84,
+          "turns": 9,
+          "ai_wall_ms": 626744,
+          "first_ts": "2026-11-18T13:28:44.270Z",
+          "last_ts": "2026-11-18T13:54:22.688Z",
+          "session_total_output_tokens": 27213
+        }
+      ],
+      "tools": [
+        {
+          "tool": "exec",
+          "model": "gpt-6.2-astra",
+          "calls": 76,
+          "result_chars": 423590,
+          "result_input_tokens": 150019,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 26136
+        },
+        {
+          "tool": "request_user_input_async",
+          "model": "gpt-6.2-astra",
+          "calls": 1,
+          "result_chars": 17,
+          "result_input_tokens": 215,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 119
+        },
+        {
+          "tool": "sleep",
+          "model": "gpt-6.2-astra",
+          "calls": 1,
+          "result_chars": 43,
+          "result_input_tokens": 251,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 36
+        }
+      ],
+      "context_at_start_tokens": 38215,
+      "accepted_lines": 11,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "6bb35f1b-13de-4f29-82d6-96fc6b3ae5f8"
+}
