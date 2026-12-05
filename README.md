@@ -39,11 +39,11 @@
 ## 🛠️ Начало работы
 
 1.  Установите плагин Klepa AI в вашу IDE.
-2.  Авторизуйтесь используя Telegram
-3.  Выберите модель и начните работу без настройки VPN.
+2.  Войдите через Telegram или Google и вернитесь в VS Code.
+3.  Выберите бесплатную модель и [исправьте тест корзины в VS Code](https://klepa.gpt-chat.by/quickstart/#test-korziny).
 
 > **Klepa AI — это современный ИИ-инжиниринг, доступный здесь и сейчас.**
 
 ---
 
-[Плагин Klepa AI](https://gpt-chat.by/klepa) | [О нас](https://gpt-chat.by/about) | [Тарифы](https://gpt-chat.by/pricing)
+[Плагин Klepa AI](https://klepa.gpt-chat.by/) | [О нас](https://gpt-chat.by/about) | [Тарифы Клёпы в BYN](https://klepa.gpt-chat.by/pricing/)
