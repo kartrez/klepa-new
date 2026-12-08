@@ -88,3 +88,17 @@ describe("empty prompt continuation", () => {
     }
   })
 })
+
+it("offers continuation only after the timeout has settled with known tool results", () => {
+  for (const [continuationState, expected] of [
+    ["ready", assistant.id],
+    ["check", undefined],
+    [undefined, undefined],
+  ] as const) {
+    const error = {
+      name: "APIError",
+      data: { message: "timeout", metadata: { code: "upstream_idle_timeout", continuation: continuationState } },
+    }
+    expect(continuation({ ...input, messages: [user, { ...assistant, error }] })).toBe(expected)
+  }
+})

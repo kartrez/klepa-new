@@ -17,6 +17,7 @@ import {
 } from "@opencode-ai/core/v1/session"
 
 export { EditorContext } from "@/kilocode/editor-context" // kilocode_change
+import { ProviderIdleTimeout } from "@/kilocode/provider/stream-recovery" // kilocode_change
 import { NamedError } from "@opencode-ai/core/util/error"
 import { APICallError, convertToModelMessages, LoadAPIKeyError, type ModelMessage, type UIMessage } from "ai"
 import { Database } from "@opencode-ai/core/database/database"
@@ -378,6 +379,13 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
 
       if (
         msg.info.error &&
+        // kilocode_change start
+        !(
+          APIError.isInstance(msg.info.error) &&
+          msg.info.error.data.metadata?.code === ProviderIdleTimeout.code &&
+          ["ready", "check"].includes(msg.info.error.data.metadata.continuation ?? "")
+        ) &&
+        // kilocode_change end
         !(
           AbortedError.isInstance(msg.info.error) &&
           msg.parts.some((part) => part.type !== "step-start" && part.type !== "reasoning")
@@ -762,6 +770,15 @@ export function fromError(
           cause: e,
         },
       ).toObject()
+    // kilocode_change start
+    case e instanceof ProviderIdleTimeout:
+      return new APIError({
+        message: e.message,
+        statusCode: 504,
+        isRetryable: false,
+        metadata: { code: ProviderIdleTimeout.code },
+      }).toObject()
+    // kilocode_change end
     case OutputLengthError.isInstance(e):
       return e
     case LoadAPIKeyError.isInstance(e):

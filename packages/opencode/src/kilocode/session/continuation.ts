@@ -4,6 +4,14 @@ import { KiloSessionMessageOrder } from "./message-order"
 import { KiloSessionControl } from "./control"
 
 export namespace KiloSessionContinuation {
+  export function recoveredTimeout(error: MessageV2.Assistant["error"]) {
+    return (
+      MessageV2.APIError.isInstance(error) &&
+      error.data.metadata?.code === "upstream_idle_timeout" &&
+      error.data.metadata?.continuation === "ready"
+    )
+  }
+
   export function target(messages: MessageV2.WithParts[]) {
     const answered = new Set(
       messages.flatMap((message) => (message.info.role === "assistant" ? [message.info.parentID] : [])),
@@ -34,6 +42,7 @@ export namespace KiloSessionContinuation {
     )
       return undefined
     if (MessageV2.AbortedError.isInstance(assistant.info.error)) return assistant.info.id
+    if (recoveredTimeout(assistant.info.error)) return assistant.info.id
     if (assistant.info.error) return undefined
     return !assistant.info.finish || assistant.info.finish === "tool-calls" ? assistant.info.id : undefined
   }

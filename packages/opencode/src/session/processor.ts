@@ -34,6 +34,7 @@ import { KiloReasoningReplay } from "@/kilocode/session/reasoning-replay"
 import { Suggestion } from "@/kilocode/suggestion"
 // kilocode_change end
 import { errorMessage } from "@/util/error"
+import { ProviderIdleTimeout } from "@/kilocode/provider/stream-recovery" // kilocode_change
 import { isRecord } from "@/util/record"
 import { EventV2Bridge } from "@/event-v2-bridge"
 import { Database } from "@opencode-ai/core/database/database"
@@ -159,6 +160,7 @@ const layer = Layer.effect(
         step: { reasoning: false, text: false, tool: false },
         // kilocode_change end
       }
+      let streamRestarted = false // kilocode_change
       let aborted = false
       const ac = new AbortController() // kilocode_change — abort controller for offline handler
       let attempt = KiloSessionProcessor.attempt() // kilocode_change
@@ -171,8 +173,14 @@ const layer = Layer.effect(
         })
       const retryParse = (e: unknown) => {
         const error = parse(e)
-        if (e instanceof KiloSessionProcessor.IncompleteResponseError) return KiloSessionProcessor.blockRetry(error)
-        if (attempt.text || attempt.reasoning || attempt.tool) return KiloSessionProcessor.blockRetry(error)
+        if (
+          streamRestarted ||
+          e instanceof ProviderIdleTimeout ||
+          e instanceof KiloSessionProcessor.IncompleteResponseError
+        )
+          return KiloSessionProcessor.blockRetry(error)
+        if (attempt.text || attempt.reasoning || attempt.tool || ctx.step.tool)
+          return KiloSessionProcessor.blockRetry(error)
         return error
       }
       // kilocode_change end
@@ -622,7 +630,9 @@ const layer = Layer.effect(
               })
             )
               return yield* Effect.fail(
-                new KiloSessionProcessor.IncompleteResponseError(KiloResponseMetadata.read(value.providerMetadata)),
+                streamRestarted
+                  ? new Error("Запасная модель не завершила ответ.")
+                  : new KiloSessionProcessor.IncompleteResponseError(KiloResponseMetadata.read(value.providerMetadata)),
               )
             // kilocode_change end
             // kilocode_change start - pass turn context for slow-snapshot UI/policy handling
@@ -914,16 +924,37 @@ const layer = Layer.effect(
         ctx.toolcalls = {}
         ctx.toolmeta = {} // kilocode_change
         // kilocode_change start - read parts through the upstream Effect database
-        KiloSessionProcessor.guardEmptyToolCalls(
-          ctx.assistantMessage,
-          yield* MessageV2.parts(ctx.assistantMessage.id).pipe(Effect.provideService(Database.Service, database)),
+        const parts = yield* MessageV2.parts(ctx.assistantMessage.id).pipe(
+          Effect.provideService(Database.Service, database),
         )
+        KiloSessionProcessor.guardEmptyToolCalls(ctx.assistantMessage, parts)
+        const error = ctx.assistantMessage.error
+        let settledTimeout: MessageV2.Assistant["error"]
+        if (MessageV2.APIError.isInstance(error) && error.data.metadata?.code === ProviderIdleTimeout.code) {
+          const uncertain = parts.flatMap((part) =>
+            part.type === "tool" && part.state.status !== "completed" ? [part.tool] : [],
+          )
+          settledTimeout = new MessageV2.APIError({
+            ...error.data,
+            message: uncertain.length
+              ? error.data.message + " Проверьте результат действия: " + [...new Set(uncertain)].join(", ") + "."
+              : error.data.message,
+            metadata: { code: ProviderIdleTimeout.code, continuation: uncertain.length ? "check" : "ready" },
+          }).toObject()
+          ctx.assistantMessage.error = settledTimeout
+        }
         // kilocode_change end
         ctx.assistantMessage.time.completed = Date.now()
         // kilocode_change start - reconcile cost with any subagent propagation written during tool calls (#6321)
         yield* reconcile()
         // kilocode_change end
         yield* session.updateMessage(ctx.assistantMessage)
+        // kilocode_change start
+        if (settledTimeout) {
+          yield* events.publish(Session.Event.Error, { sessionID: ctx.sessionID, error: settledTimeout })
+          yield* status.set(ctx.sessionID, { type: "idle" })
+        }
+        // kilocode_change end
       })
 
       const halt = Effect.fn("SessionProcessor.halt")(function* (e: unknown) {
@@ -961,6 +992,7 @@ const layer = Layer.effect(
           return
         }
         ctx.assistantMessage.error = error
+        if (e instanceof ProviderIdleTimeout) return // kilocode_change - cleanup publishes the final tool state
         yield* events.publish(Session.Event.Error, {
           sessionID: ctx.assistantMessage.sessionID,
           error: ctx.assistantMessage.error,
@@ -1008,6 +1040,30 @@ const layer = Layer.effect(
             })
           }
 
+          const baseline = new Set<string>()
+          // kilocode_change start - discard only the old response fragments from this request
+          const restartCurrentAttempt = Effect.fn("SessionProcessor.restartCurrentAttempt")(function* () {
+            if (streamRestarted || ctx.step.tool || attempt.tool || attempt.usage || attempt.finished)
+              return yield* Effect.fail(new Error("Не удалось безопасно начать ответ заново."))
+            const parts = yield* MessageV2.parts(ctx.assistantMessage.id).pipe(
+              Effect.provideService(Database.Service, database),
+            )
+            for (const part of parts) {
+              if (!baseline.has(part.id) && (part.type === "reasoning" || part.type === "text"))
+                yield* session.removePart({
+                  sessionID: ctx.sessionID,
+                  messageID: ctx.assistantMessage.id,
+                  partID: part.id,
+                })
+            }
+            ctx.currentText = undefined
+            ctx.reasoningMap = {}
+            ctx.step.text = false
+            ctx.step.reasoning = false
+            attempt = KiloSessionProcessor.attempt()
+            streamRestarted = true
+          })
+          // kilocode_change end
           const request = () =>
             Effect.gen(function* () {
               ctx.currentText = undefined
@@ -1023,6 +1079,7 @@ const layer = Layer.effect(
               // kilocode_change end
               const stream = llm.stream({
                 ...streamInput,
+                onStreamRestart: ctx.assistantMessage.summary ? undefined : restartCurrentAttempt, // kilocode_change
                 preflight: !ctx.assistantMessage.summary,
               })
 
@@ -1094,7 +1151,6 @@ const layer = Layer.effect(
           })
 
           const recover = () => {
-            const baseline = new Set<string>()
             return KiloSessionProcessor.recover({
               run: Effect.fn("SessionProcessor.incompleteAttempt")(function* () {
                 baseline.clear()
@@ -1106,6 +1162,7 @@ const layer = Layer.effect(
                 yield* request()
               }),
               replayable: () =>
+                !streamRestarted && // kilocode_change
                 KiloSessionProcessor.replayable({
                   finish: attempt.finish,
                   text: attempt.text,

@@ -42,6 +42,7 @@ import { Identity } from "@kilocode/kilo-telemetry"
 // kilocode_change end
 import { EffectBridge } from "@/effect/bridge"
 import { RuntimeFlags } from "@/effect/runtime-flags"
+import { isKlepaProvider } from "@/kilocode/provider/gpt-chat-by" // kilocode_change
 import { LLMAISDK } from "./llm/ai-sdk"
 import { LLMNativeRuntime } from "./llm/native-runtime"
 import { LLMRequestPrep } from "./llm/request"
@@ -63,6 +64,7 @@ export type StreamInput = {
   tools: Record<string, Tool>
   retries?: number
   toolChoice?: "auto" | "required" | "none"
+  onStreamRestart?: () => Effect.Effect<void, Error> // kilocode_change
   preflight?: boolean // kilocode_change - enable proactive threshold compaction for normal session turns
   reportedContextTokens?: number // kilocode_change - provider-reported context size from the last finished turn, source of truth for the output cap
 }
@@ -402,6 +404,12 @@ const live: Layer.Layer<
       })
       // Default runtime path: AI SDK owns provider execution and tool dispatch;
       // LLMAISDK.toLLMEvents below normalizes fullStream parts for the processor.
+      // kilocode_change start
+      const onStreamRestart =
+        isKlepaProvider(input.model.providerID) && input.model.api.npm === "@ai-sdk/openai-compatible"
+          ? input.onStreamRestart
+          : undefined
+      // kilocode_change end
       const result = streamText({
         onError(error) {
           bridge.fork(
@@ -417,7 +425,7 @@ const live: Layer.Layer<
           )
         },
         // Copilot returns the authoritative billed amount only in provider-specific response fields.
-        includeRawChunks: input.model.providerID.includes("github-copilot"),
+        includeRawChunks: !!onStreamRestart || input.model.providerID.includes("github-copilot"), // kilocode_change
         async experimental_repairToolCall(failed) {
           const lower = failed.toolCall.toolName.trim().toLowerCase() // kilocode_change
           if (lower !== failed.toolCall.toolName && prepared.tools[lower]) {
@@ -433,7 +441,12 @@ const live: Layer.Layer<
         temperature: prepared.params.temperature,
         topP: prepared.params.topP,
         topK: prepared.params.topK,
-        providerOptions: ProviderTransform.providerOptions(input.model, prepared.params.options),
+        // kilocode_change start
+        providerOptions: ProviderTransform.providerOptions(
+          input.model,
+          onStreamRestart ? { ...prepared.params.options, streamRestart: true } : prepared.params.options,
+        ),
+        // kilocode_change end
         activeTools: Object.keys(prepared.tools).filter((x) => x !== "invalid"),
         // kilocode_change start
         tools: prepared.tools,
@@ -474,9 +487,10 @@ const live: Layer.Layer<
       })
       // kilocode_change end
       // kilocode_change start - capture eligible session export request completion off the stream path
-      if (!exportable) return { type: "ai-sdk" as const, result, messages: prepared.messages }
+      if (!exportable) return { type: "ai-sdk" as const, result, onStreamRestart, messages: prepared.messages }
       return {
         type: "ai-sdk" as const,
+        onStreamRestart,
         result: {
           fullStream: observeFullStreamForExport(result.fullStream, {
             sessionId: input.sessionID,
@@ -531,7 +545,7 @@ const live: Layer.Layer<
             return Stream.fromAsyncIterable(result.result.fullStream, (e) =>
               e instanceof Error ? e : new Error(String(e)),
             ).pipe(
-              Stream.mapEffect((event) => LLMAISDK.toLLMEvents(state, event)),
+              Stream.mapEffect((event) => LLMAISDK.toLLMEvents(state, event, result.onStreamRestart)), // kilocode_change
               // kilocode_change start - emit structural diagnostics when the AI SDK
               // rejects the assembled ModelMessage[] before dispatch (#13185)
               Stream.tapError((e) =>

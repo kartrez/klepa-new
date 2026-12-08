@@ -1856,6 +1856,14 @@ export const layer = Layer.effect(
           ]
           const format = lastUser.format ?? { type: "text" as const }
           if (format.type === "json_schema") system.push(STRUCTURED_OUTPUT_SYSTEM_PROMPT)
+          // kilocode_change start - resume from retained outputs without executing tools twice
+          const resumed = input.resume && msgs.find((message) => message.info.id === input.resume)
+          const resumeWithoutTools =
+            resumed &&
+            resumed.info.role === "assistant" &&
+            KiloSessionContinuation.recoveredTimeout(resumed.info.error) &&
+            resumed.parts.some((part) => part.type === "tool")
+          // kilocode_change end
           const result = yield* handle.process({
             // kilocode_change start - keep Ask/Plan tool filtering hardened against session allows
             user: lastUser,
@@ -1870,9 +1878,9 @@ export const layer = Layer.effect(
               ...KiloSessionContinuation.context(!!input.resume && step === 1), // kilocode_change
               ...(isLastStep ? [{ role: "user" as const, content: MAX_STEPS_PROMPT }] : []), // kilocode_change - avoid provider-incompatible assistant prefill
             ],
-            tools,
+            tools: resumeWithoutTools ? {} : tools, // kilocode_change
             model,
-            toolChoice: format.type === "json_schema" ? "required" : undefined,
+            toolChoice: resumeWithoutTools ? "none" : format.type === "json_schema" ? "required" : undefined, // kilocode_change
             // kilocode_change start - provider-reported context size feeds the output-token cap
             // (see KiloLLM.capOutputTokens); summaries and trailing unfinished assistants invalidate it.
             reportedContextTokens: KiloSessionOverflow.baseline({
