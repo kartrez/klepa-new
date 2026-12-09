@@ -1,0 +1,165 @@
+.changeset/klepa-marketplace-texts.md
+  s_9145a420d529c9::t_34f7d9f14ef7a5 1-5
+bun.lock
+  s_9145a420d529c9::t_a3cfbae25daf18 459
+packages/kilo-vscode/README.md
+  s_9145a420d529c9::t_34e044500c7a4d 17,23,28,55
+  s_9145a420d529c9::t_5462acee8ac7ef 1,3-4,7,11,13-16,21,24-27,34,38-54,57-58,62
+packages/kilo-vscode/package.json
+  s_9145a420d529c9::t_34f7d9f14ef7a5 3-5,12-15,39,41-43,47-61,64
+README.md
+  s_9145a420d529c9::t_34e044500c7a4d 1,3-4,7,11,13-17,21,23-28,34,38-58,62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.71",
+  "base_commit_sha": "76a4b9a57a533c472105fe26e72eb9a9aa84ba6b",
+  "prompts": {},
+  "sessions": {
+    "s_9145a420d529c9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6267991f-d24f-4ce7-8155-13b8817f6e76",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "azhaliazouski <azhaliazouski@marfa-tech.com>",
+      "usage": [
+        {
+          "model": "claude-opus-5-5",
+          "input_tokens": 254,
+          "output_tokens": 67168,
+          "cache_read_tokens": 13371415,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 251842,
+          "assistant_messages": 111,
+          "turns": 4,
+          "ai_wall_ms": 249471,
+          "first_ts": "2026-12-09T07:23:11.681Z",
+          "last_ts": "2026-12-09T08:05:38.229Z",
+          "session_total_output_tokens": 77904
+        }
+      ],
+      "tools": [
+        {
+          "tool": "Bash",
+          "model": "claude-opus-5-5",
+          "calls": 33,
+          "result_chars": 40432,
+          "result_input_tokens": 65,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 43351,
+          "call_output_tokens": 17644
+        },
+        {
+          "tool": "Read",
+          "model": "claude-opus-5-5",
+          "calls": 1,
+          "result_chars": 2859,
+          "result_input_tokens": 2,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 948,
+          "call_output_tokens": 274
+        },
+        {
+          "tool": "ToolSearch",
+          "model": "claude-opus-5-5",
+          "calls": 5,
+          "result_chars": 0,
+          "result_input_tokens": 20,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 106724,
+          "call_output_tokens": 1266
+        },
+        {
+          "tool": "WebSearch",
+          "model": "claude-opus-5-5",
+          "calls": 1,
+          "result_chars": 2856,
+          "result_input_tokens": 0,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 1854,
+          "call_output_tokens": 387
+        },
+        {
+          "tool": "Write",
+          "model": "claude-opus-5-5",
+          "calls": 3,
+          "result_chars": 484,
+          "result_input_tokens": 6,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 7266,
+          "call_output_tokens": 4777
+        },
+        {
+          "tool": "mcp__claude-in-chrome__javascript_tool",
+          "model": "claude-opus-5-5",
+          "mcp_server": "claude-in-chrome",
+          "calls": 4,
+          "result_chars": 3800,
+          "result_input_tokens": 7,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 3390,
+          "call_output_tokens": 1994
+        },
+        {
+          "tool": "mcp__claude-in-chrome__navigate",
+          "model": "claude-opus-5-5",
+          "mcp_server": "claude-in-chrome",
+          "calls": 3,
+          "result_chars": 1866,
+          "result_input_tokens": 1,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 1527,
+          "call_output_tokens": 1154
+        },
+        {
+          "tool": "mcp__claude-in-chrome__tabs_close_mcp",
+          "model": "claude-opus-5-5",
+          "mcp_server": "claude-in-chrome",
+          "calls": 1,
+          "result_chars": 90,
+          "result_input_tokens": 2,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 749,
+          "call_output_tokens": 2284
+        },
+        {
+          "tool": "mcp__claude-in-chrome__tabs_context_mcp",
+          "model": "claude-opus-5-5",
+          "mcp_server": "claude-in-chrome",
+          "calls": 1,
+          "result_chars": 438,
+          "result_input_tokens": 2,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 247,
+          "call_output_tokens": 72
+        },
+        {
+          "tool": "mcp__gsc__search_analytics",
+          "model": "claude-opus-5-5",
+          "mcp_server": "gsc",
+          "calls": 1,
+          "result_chars": 1711,
+          "result_input_tokens": 1,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 1008,
+          "call_output_tokens": 362
+        },
+        {
+          "tool": "mcp__playwright__browser_navigate",
+          "model": "claude-opus-5-5",
+          "mcp_server": "playwright",
+          "calls": 1,
+          "result_chars": 172,
+          "result_input_tokens": 2,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 186,
+          "call_output_tokens": 103
+        }
+      ],
+      "accepted_lines": 111,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "6bb35f1b-13de-4f29-82d6-96fc6b3ae5f8"
+}
