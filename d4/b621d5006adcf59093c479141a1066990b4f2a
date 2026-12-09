@@ -1,0 +1,98 @@
+bun.lock
+  s_47225363e3b889::t_9c90719a11c080 459
+packages/kilo-vscode/package.json
+  s_47225363e3b889::t_b45cc0915f2630 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.71",
+  "base_commit_sha": "d4b621d5006adcf59093c479141a1066990b4f2a",
+  "prompts": {},
+  "sessions": {
+    "s_47225363e3b889": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "72d732f5-6bc2-44fa-8c6f-fc748ebc5d74",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "azhaliazouski <azhaliazouski@marfa-tech.com>",
+      "usage": [
+        {
+          "model": "claude-opus-5-5",
+          "input_tokens": 244,
+          "output_tokens": 83859,
+          "cache_read_tokens": 14498503,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 276443,
+          "assistant_messages": 119,
+          "turns": 2,
+          "ai_wall_ms": 301221,
+          "first_ts": "2026-12-09T15:40:27.753Z",
+          "last_ts": "2026-12-09T16:03:14.560Z",
+          "session_total_output_tokens": 83859
+        },
+        {
+          "model": "claude-sonnet-5-5",
+          "input_tokens": 20,
+          "output_tokens": 2014,
+          "cache_read_tokens": 238446,
+          "cache_write_5m_tokens": 56433,
+          "cache_write_1h_tokens": 0,
+          "assistant_messages": 10,
+          "turns": 0,
+          "ai_wall_ms": 42993,
+          "first_ts": "2026-12-09T15:52:28.494Z",
+          "last_ts": "2026-12-09T16:02:15.167Z",
+          "skill": "deploy-front",
+          "session_total_output_tokens": 2014
+        }
+      ],
+      "tools": [
+        {
+          "tool": "Bash",
+          "model": "claude-opus-5-5",
+          "calls": 61,
+          "result_chars": 100188,
+          "result_input_tokens": 120,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 88011,
+          "call_output_tokens": 36256
+        },
+        {
+          "tool": "Bash",
+          "model": "claude-sonnet-5-5",
+          "calls": 6,
+          "result_chars": 6637,
+          "result_input_tokens": 10,
+          "result_cache_write_5m_tokens": 7804,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 1214
+        },
+        {
+          "tool": "Read",
+          "model": "claude-sonnet-5-5",
+          "calls": 1,
+          "result_chars": 87,
+          "result_input_tokens": 2,
+          "result_cache_write_5m_tokens": 153,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 118
+        },
+        {
+          "tool": "Skill",
+          "model": "claude-opus-5-5",
+          "calls": 1,
+          "result_chars": 120,
+          "result_input_tokens": 2,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 205,
+          "call_output_tokens": 164
+        }
+      ],
+      "context_at_start_tokens": 70024,
+      "accepted_lines": 1,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "6bb35f1b-13de-4f29-82d6-96fc6b3ae5f8"
+}
