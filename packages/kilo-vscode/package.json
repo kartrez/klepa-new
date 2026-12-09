@@ -2,7 +2,7 @@
   "name": "copy-coder",
   "displayName": "Klepa AI — ИИ-агент для VS Code без VPN: Claude, GPT, Gemini",
   "description": "ИИ-агент для VS Code из Беларуси без VPN: Claude, GPT, Gemini. Бесплатная модель, оплата в BYN картами БЕЛКАРТ, МИР, Visa.",
-  "version": "0.4.22",
+  "version": "0.4.23",
   "icon": "assets/icons/logo-outline-black.png",
   "galleryBanner": {
     "color": "#FFFFFF",
