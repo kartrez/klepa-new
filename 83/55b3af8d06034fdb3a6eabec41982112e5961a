@@ -1,0 +1,23 @@
+README.md
+  s_fd83fcc202f51e::t_03c9ecd663c691 42-43,49
+packages/kilo-vscode/README.md
+  s_fd83fcc202f51e::t_03c9ecd663c691 42-43,49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.70",
+  "base_commit_sha": "8355b3af8d06034fdb3a6eabec41982112e5961a",
+  "prompts": {},
+  "sessions": {
+    "s_fd83fcc202f51e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24526-4826-7e73-b807-75d579fdee7c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "azhaliazouski <azhaliazouski@marfa-tech.com>",
+      "accepted_lines": 6
+    }
+  },
+  "install_id": "6bb35f1b-13de-4f29-82d6-96fc6b3ae5f8"
+}
