@@ -1,0 +1,127 @@
+bun.lock
+  s_f553fbab60f615::t_0127c5c7b103e9 459
+packages/kilo-vscode/script/build.ts
+  s_f553fbab60f615::t_4db5f550ac2f35 6,61
+.changeset/klepa-own-extension-ids.md
+  s_f553fbab60f615::t_b2b48fd4d3a736 1-5
+packages/kilo-vscode/package.json
+  s_f553fbab60f615::t_fa3022b3bca40d 5
+packages/kilo-vscode/tests/unit/klepa-legacy-ids.test.ts
+  s_f553fbab60f615::t_b2b48fd4d3a736 1-95
+packages/kilo-vscode/THIRD_PARTY_LICENSES/kilo-code.txt
+  s_f553fbab60f615::t_72c92c290b2712 1-23
+packages/kilo-vscode/script/klepa-ids.ts
+  s_f553fbab60f615::t_357257bcc3cb04 1-66
+  s_f553fbab60f615::t_4db5f550ac2f35 67-76
+packages/kilo-vscode/tests/unit/klepa-ids.test.ts
+  s_f553fbab60f615::t_ad0dedc4602178 2,52
+  s_f553fbab60f615::t_b2b48fd4d3a736 1,3-51,53-54
+packages/kilo-vscode/src/klepa-legacy-ids.ts
+  s_f553fbab60f615::t_614a8f486cb536 1-101
+packages/kilo-vscode/src/extension.ts
+  s_f553fbab60f615::t_6d5500e7f9c6cf 2,56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.71",
+  "base_commit_sha": "16dd9ac503af7615d4ea3ef700e4e18dbd087bae",
+  "prompts": {},
+  "sessions": {
+    "s_f553fbab60f615": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6837fe98-7849-423d-8630-48feb19be4a3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "azhaliazouski <azhaliazouski@marfa-tech.com>",
+      "usage": [
+        {
+          "model": "claude-opus-5-5",
+          "input_tokens": 424,
+          "output_tokens": 181516,
+          "cache_read_tokens": 35174347,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 577679,
+          "assistant_messages": 203,
+          "turns": 5,
+          "ai_wall_ms": 446947,
+          "first_ts": "2026-12-09T06:42:29.692Z",
+          "last_ts": "2026-12-09T07:22:21.836Z",
+          "session_total_output_tokens": 190755
+        },
+        {
+          "model": "claude-opus-5-5",
+          "input_tokens": 26,
+          "output_tokens": 9239,
+          "cache_read_tokens": 1213851,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 24556,
+          "assistant_messages": 10,
+          "turns": 0,
+          "ai_wall_ms": 24774,
+          "first_ts": "2026-12-09T06:44:54.663Z",
+          "last_ts": "2026-12-09T06:45:29.945Z",
+          "skill": "openspec-archive-change",
+          "skill_invocations": 1,
+          "session_total_output_tokens": 190755
+        }
+      ],
+      "tools": [
+        {
+          "tool": "AskUserQuestion",
+          "model": "claude-opus-5-5",
+          "calls": 1,
+          "result_chars": 392,
+          "result_input_tokens": 2,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 3558,
+          "call_output_tokens": 1360
+        },
+        {
+          "tool": "Bash",
+          "model": "claude-opus-5-5",
+          "calls": 81,
+          "result_chars": 183943,
+          "result_input_tokens": 160,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 160324,
+          "call_output_tokens": 66704
+        },
+        {
+          "tool": "Read",
+          "model": "claude-opus-5-5",
+          "calls": 1,
+          "result_chars": 98,
+          "result_input_tokens": 2,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 255,
+          "call_output_tokens": 197
+        },
+        {
+          "tool": "Skill",
+          "model": "claude-opus-5-5",
+          "calls": 1,
+          "result_chars": 40,
+          "result_input_tokens": 0,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 84,
+          "call_output_tokens": 379
+        },
+        {
+          "tool": "Write",
+          "model": "claude-opus-5-5",
+          "calls": 2,
+          "result_chars": 382,
+          "result_input_tokens": 6,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 6678,
+          "call_output_tokens": 4091
+        }
+      ],
+      "context_at_start_tokens": 70773,
+      "accepted_lines": 358,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "6bb35f1b-13de-4f29-82d6-96fc6b3ae5f8"
+}
