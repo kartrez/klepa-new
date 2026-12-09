@@ -1,0 +1,80 @@
+bun.lock
+  s_be015fb5f4ac30::t_0b62f939c6f1dc 459
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.71",
+  "base_commit_sha": "631cc5f9d039561279f431b1f3e8b4eae102908a",
+  "prompts": {},
+  "sessions": {
+    "s_be015fb5f4ac30": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2541e-1072-7590-80a6-fb2e52353126",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "azhaliazouski <azhaliazouski@marfa-tech.com>",
+      "usage": [
+        {
+          "model": "gpt-6.2-astra",
+          "input_tokens": 489684,
+          "output_tokens": 63317,
+          "cache_read_tokens": 26522496,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 0,
+          "assistant_messages": 165,
+          "turns": 7,
+          "ai_wall_ms": 1880843,
+          "first_ts": "2026-12-08T05:42:43.667Z",
+          "last_ts": "2026-12-09T06:01:05.798Z",
+          "session_total_output_tokens": 94964
+        }
+      ],
+      "tools": [
+        {
+          "tool": "exec",
+          "model": "gpt-6.2-astra",
+          "calls": 149,
+          "result_chars": 520078,
+          "result_input_tokens": 240501,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 56754
+        },
+        {
+          "tool": "js",
+          "model": "gpt-6.2-astra",
+          "calls": 1,
+          "result_chars": 30500,
+          "result_input_tokens": 6369,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 255
+        },
+        {
+          "tool": "request_user_input_async",
+          "model": "gpt-6.2-astra",
+          "calls": 1,
+          "result_chars": 17,
+          "result_input_tokens": 145,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 351
+        },
+        {
+          "tool": "wait",
+          "model": "gpt-6.2-astra",
+          "calls": 8,
+          "result_chars": 1562,
+          "result_input_tokens": 1613,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 499
+        }
+      ],
+      "accepted_lines": 0,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "6bb35f1b-13de-4f29-82d6-96fc6b3ae5f8"
+}
