@@ -3,6 +3,7 @@ import { $ } from "bun"
 import { join } from "node:path"
 import { existsSync, mkdirSync, rmSync, chmodSync } from "node:fs"
 import { evidence as sbom } from "./sbom"
+import { applyKlepaIds } from "./klepa-ids"
 
 const packageJsonPath = join(import.meta.dir, "..", "package.json")
 const packageJson = await Bun.file(packageJsonPath).json()
@@ -57,6 +58,7 @@ console.log("\n📦 Compiling extension...")
 await $`bun run check-types`
 await $`bun run lint`
 await $`node ${join(import.meta.dir, "..", "esbuild.js")} --production`
+applyKlepaIds(packageJsonPath, distDir)
 
 for (const config of targets) {
   console.log(`\n🎯 Processing target: ${config.target}`)

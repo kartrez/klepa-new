@@ -1,4 +1,5 @@
 import * as vscode from "vscode"
+import { migrateLegacyIds } from "./klepa-legacy-ids"
 import { basename } from "node:path"
 import { KiloProvider } from "./KiloProvider"
 import { isAuthCallbackPath } from "./kilo-provider/handlers/gpt-chat-by-auth"
@@ -52,6 +53,7 @@ const panelTitleHandler = (panel: vscode.WebviewPanel) => (title: string) => {
 export async function activate(context: vscode.ExtensionContext) {
   console.log("Kilo Code extension is now active")
   shuttingDown = false
+  await migrateLegacyIds(context)
 
   const features = configFeatures()
 
