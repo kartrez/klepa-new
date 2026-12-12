@@ -1,0 +1,75 @@
+packages/kilo-vscode/webview-ui/src/components/chat/PermissionDock.tsx
+  s_117ee594261b01::t_5bb2efa7f6d27e 24-25,64-67,70,77,165-166,336,372-378,407-411,419
+packages/opencode/test/kilocode/skills/display.test.ts
+  s_117ee594261b01::t_5bb2efa7f6d27e 19-46
+packages/kilo-vscode/tests/unit/permission-dock-display.test.ts
+  s_117ee594261b01::t_5bb2efa7f6d27e 1-8
+packages/kilo-vscode/webview-ui/src/components/chat/permission-dock-utils.ts
+  s_117ee594261b01::t_5bb2efa7f6d27e 5-16,18-35,83-86,89,98,102,136-142
+packages/kilo-vscode/webview-ui/src/components/chat/PermissionCommand.tsx
+  s_117ee594261b01::t_5bb2efa7f6d27e 13,42-43
+packages/kilo-jetbrains/frontend/src/test/kotlin/ai/kilocode/client/session/views/permission/PermissionViewTest.kt
+  s_117ee594261b01::t_5bb2efa7f6d27e 247,256-309
+packages/kilo-vscode/tests/fixtures/permission-dock-display.tsx
+  s_117ee594261b01::t_5bb2efa7f6d27e 1-277
+packages/kilo-jetbrains/frontend/src/main/kotlin/ai/kilocode/client/session/views/permission/PermissionView.kt
+  s_117ee594261b01::t_5bb2efa7f6d27e 315-320,322-325,327-335,341-367
+packages/kilo-vscode/tests/unit/permission-description.test.ts
+  s_117ee594261b01::t_5bb2efa7f6d27e 195-204,224-234
+.github/workflows/disabled/test-vscode.yml.disabled
+  s_117ee594261b01::t_5bb2efa7f6d27e 13-14,21-22
+packages/kilo-vscode/tests/unit/display-set-parity.test.ts
+  s_117ee594261b01::t_5bb2efa7f6d27e 1-249
+packages/kilo-vscode/tests/unit/permission-dock-utils.test.ts
+  s_117ee594261b01::t_5bb2efa7f6d27e 2,4,6,10,13-14,18-90
+packages/kilo-vscode/webview-ui/src/components/chat/PermissionDiff.tsx
+  s_117ee594261b01::t_5bb2efa7f6d27e 14,81-84
+packages/opencode/src/kilocode/skills/display.ts
+  s_117ee594261b01::t_5bb2efa7f6d27e 7-15,22-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.71",
+  "base_commit_sha": "47ad57c290febc105feba0bc97e25b2c24e11514",
+  "prompts": {},
+  "sessions": {
+    "s_117ee594261b01": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a58c4fcb-12c2-4992-87a1-86ad1c883759",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "azhaliazouski <azhaliazouski@marfa-tech.com>",
+      "usage": [
+        {
+          "model": "claude-opus-5-5",
+          "input_tokens": 20,
+          "output_tokens": 4512,
+          "cache_read_tokens": 1560518,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 11559,
+          "assistant_messages": 10,
+          "turns": 0,
+          "ai_wall_ms": 7961,
+          "first_ts": "2026-12-12T06:08:03.361Z",
+          "last_ts": "2026-12-12T06:08:21.304Z",
+          "session_total_output_tokens": 86021
+        }
+      ],
+      "tools": [
+        {
+          "tool": "Bash",
+          "model": "claude-opus-5-5",
+          "calls": 5,
+          "result_chars": 8782,
+          "result_input_tokens": 10,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 5930,
+          "call_output_tokens": 2120
+        }
+      ],
+      "accepted_lines": 856,
+      "overridden_lines": 0
+    }
+  }
+}
