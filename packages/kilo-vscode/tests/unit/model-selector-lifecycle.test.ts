@@ -42,7 +42,7 @@ function check(code: string) {
     import { dirname, join } from "node:path"
     const solid = join(dirname(require.resolve("solid-js")), "solid.js")
     const { createRoot, createSignal, createMemo, createEffect, createUniqueId, createSelector, onCleanup, untrack } = await import(solid)
-    const { KILO_GATEWAY_ID, isSmall, providerSortKey, isFree, isDataCollectedModel, hasByok, isAuto,
+    const { KILO_GATEWAY_ID, GPT_CHAT_BY_PROVIDER_ID, isSmall, providerSortKey, isFree, isDataCollectedModel, hasByok, isAuto,
       freeDataLabel, autoSummary, buildTriggerLabel, sanitizeName, mostUsedModels, rankModelSearch } = await import("./webview-ui/src/components/shared/model-selector-utils.ts")
     const { isEnterKeyCommitNotIme } = await import("./webview-ui/src/utils/ime-enter.ts")
     const { providerFailure, providerFailureMessageKey } = await import("./src/shared/provider-model.ts")
@@ -122,6 +122,9 @@ describe("ModelSelector closed popup work", () => {
         state.setRecent([{ providerID: "kilo", modelID: "bravo" }])
         state.refresh([model("bravo"), model("delta")])
         assert.equal(state.triggerLabel(), "Bravo")
+        state.refresh([model("klepa/auto", "klepa")])
+        state.setValue({ providerID: "klepa", modelID: "klepa/auto" })
+        assert.equal(state.triggerLabel(), "klepa/auto")
         empty(state)
         assert.deepEqual(state.stats, { filters: 0, favorites: 0, usage: 0, recent: 0 })
       } finally { state.dispose() }

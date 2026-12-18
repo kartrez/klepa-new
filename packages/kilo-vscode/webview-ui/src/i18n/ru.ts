@@ -227,7 +227,6 @@ export const dict = {
   "prompt.action.autoApprove.disabled":
     "Автоодобрение отключено. Нажмите, чтобы автоматически одобрять запросы разрешений.",
   "prompt.action.autoApprove.sandboxExcluded": "Запросы на выход из песочницы всегда исключены.",
-  "prompt.action.indexing": "Настройки индексации",
   "prompt.action.enhanceDescription":
     "Кнопка 'Улучшить запрос' помогает сделать ваш запрос лучше, предоставляя дополнительный контекст, уточнения или переформулировку. Попробуйте ввести запрос и снова нажать кнопку, чтобы увидеть, как это работает.",
   "prompt.action.sandbox.enable": "Включить песочницу",
@@ -281,11 +280,6 @@ export const dict = {
   "error.promotionLimit.description":
     "Зарегистрируйтесь бесплатно, чтобы продолжить и исследовать более 500 моделей. Займёт 2 минуты, кредитная карта не нужна. Или вернитесь позже.",
   "error.promotionLimit.action": "Зарегистрироваться",
-  "error.providerAuth.title": "Сеанс {{provider}} завершен",
-  "error.providerAuth.description": "Подключитесь к {{provider}} снова, затем отправьте сообщение еще раз.",
-  "error.providerAuth.chatgpt.title": "Сеанс OpenAI завершен",
-  "error.providerAuth.chatgpt.description":
-    "Войдите в ChatGPT снова, затем отправьте сообщение еще раз, чтобы продолжить использование моделей Codex.",
 
   "provider.failure.unauthorized": "Учетные данные отклонены (HTTP {{status}}). Войдите снова.",
   "provider.failure.unauthorizedNoStatus": "Учетные данные отклонены. Войдите снова.",
@@ -617,7 +611,6 @@ export const dict = {
   "session.delete.button": "Удалить сессию",
   "session.untitled": "Без названия",
   "session.current": "Текущая сессия",
-  "session.history.sources": "Источник истории",
   "session.recent": "Недавние",
   "session.showHistory": "Показать историю",
   "session.search.placeholder": "Поиск сессий...",
@@ -629,11 +622,7 @@ export const dict = {
   "session.tabs.switcher.busy": "В работе",
   "session.tabs.switcher.scheduled": "Запланировано",
   "session.tabs.pinHint": "Shift+щелчок, чтобы закрепить или открепить",
-  "session.tab.local": "Локальный",
-  "session.tab.cloud": "Облако",
-  "session.tab.worktree": "Рабочее дерево",
   "session.cloud.repoOnly": "Только этот репозиторий",
-  "session.cloud.import": "Импорт из облака",
   "feedback.button": "Отзывы и поддержка",
   "feedback.dialog.message": "Мы будем рады услышать ваши отзывы или помочь с любыми возникающими проблемами.",
   "feedback.dialog.telegram": "Написать в Telegram — @klepa_ai",
@@ -734,7 +723,6 @@ export const dict = {
   "profile.usage.status.notInPlan": "Не входит в тариф",
   "profile.usage.status.exhausted": "Исчерпано",
   "profile.action.dashboard": "Панель управления",
-  "profile.action.topUp": "Пополнить",
   "profile.pass.subscribe": "Оформите Klepa AI Pass, чтобы добавить кредиты и получать бонусы",
   "profile.pass.bonus": "Бонус",
   "profile.pass.usage": "Использование за этот месяц",
@@ -1244,8 +1232,6 @@ export const dict = {
   "settings.context.memory.storage.path": "{{path}}",
   "settings.context.memory.storage.enable": "Enable memory to create project memory files.",
   "settings.context.memory.inspect": "Проверить",
-  "chat.memory.project.disabled": "Память проекта отключена",
-  "chat.memory.project.empty": "This project doesn't have any memory yet. It will start showing after you use Kilo.",
   "chat.memory.command.failed": "Команда памяти не выполнена",
   "chat.memory.updated": "Memory updated",
   "chat.memory.rebuild": "Memory index rebuilt",

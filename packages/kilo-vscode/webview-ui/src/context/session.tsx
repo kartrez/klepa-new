@@ -588,7 +588,7 @@ export const SessionProvider: ParentComponent = (props) => {
   const unsubKiloModel = vscode.onMessage((message: ExtensionMessage) => {
     if (message.type === "providersLoaded") {
       setCatalog((value) => value + 1)
-      const next = pruneInvalidModelSelections(preferences(), message.providers, message.connected)
+      const next = pruneInvalidModelSelections(preferences(), message)
       setStore(produce((s) => Object.assign(s, next)))
       return
     }

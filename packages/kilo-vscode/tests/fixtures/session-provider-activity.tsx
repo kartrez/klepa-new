@@ -546,6 +546,33 @@ try {
   }
   value.setCurrentSessionID(undefined)
   await emit({ type: "agentsLoaded", agents: [{ name: "code" }, { name: "ask" }], defaultAgent: "code" })
+  // A partial catalog must not erase a choice while its provider is unavailable.
+  const klepa = { providerID: "klepa", modelID: "klepa/auto" }
+  const loaded = {
+    type: "providersLoaded",
+    organizationId: null,
+    ready: true,
+    providers: { klepa: { id: "klepa", name: "Klepa", models: { "klepa/auto": { id: "klepa/auto", name: "Auto" } } } },
+    connected: ["klepa"],
+    defaults: {},
+    defaultSelection: klepa,
+    authMethods: {},
+    authStates: {},
+  }
+  await emit(loaded)
+  value.setSessionModel("reconnect", klepa.providerID, klepa.modelID)
+  await emit({ type: "recentsLoaded", recents: [klepa] })
+  for (const partial of [{ ready: false }, { failures: [{ providerID: "klepa", kind: "network" }] }]) {
+    await emit({ ...loaded, ...partial, providers: {}, connected: [] })
+    assert.equal(value.selected("reconnect"), null)
+    assert.deepEqual(unwrap(value.recentModels()), [klepa])
+    await emit(loaded)
+    choice(value.selected("reconnect"), klepa)
+  }
+  await emit({ ...loaded, providers: {}, connected: [] })
+  assert.deepEqual(unwrap(value.recentModels()), [])
+  value.releaseSession("reconnect")
+
   await emit({ type: "recentsLoaded", recents: [auto, first, external] })
   await catalog("org-a", [first.modelID, recommended.modelID, auto.modelID], recommended.modelID)
   choice(value.selected(), recommended)

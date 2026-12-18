@@ -2,21 +2,30 @@ import { describe, it, expect } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { AUTOCOMPLETE_MODELS } from "../../src/shared/autocomplete-models"
+import {
+  AUTOCOMPLETE_SELECTOR_MODELS,
+  getAutocompleteSelection,
+} from "../../webview-ui/src/components/settings/autocomplete-model-selector"
 
-describe("autocomplete model enum ↔ AUTOCOMPLETE_MODELS sync", () => {
-  const pkg = JSON.parse(readFileSync(join(__dirname, "../../package.json"), "utf8"))
-  const prop = pkg.contributes.configuration.properties["kilo-code.new.autocomplete.model"]
-
-  it("package.json enum matches AUTOCOMPLETE_MODELS model IDs", () => {
-    const ids = AUTOCOMPLETE_MODELS.map((m) => m.modelID)
-    expect(prop.enum).toEqual(ids)
+describe("Klepa autocomplete model settings", () => {
+  it("provides unique selector values and non-empty labels for every model", () => {
+    const ids = AUTOCOMPLETE_SELECTOR_MODELS.map((item) => [item.providerID, item.id].join("/"))
+    expect(new Set(ids).size).toBe(AUTOCOMPLETE_MODELS.length)
+    for (const model of AUTOCOMPLETE_SELECTOR_MODELS) {
+      expect(model.name.trim()).not.toBe("")
+      expect(model.providerName.trim()).not.toBe("")
+    }
   })
 
-  it("package.json enumDescriptions has one entry per model", () => {
-    expect(prop.enumDescriptions).toHaveLength(AUTOCOMPLETE_MODELS.length)
+  it("round-trips each selection without switching providers", () => {
+    for (const { id, providerID } of AUTOCOMPLETE_SELECTOR_MODELS) {
+      expect(getAutocompleteSelection(providerID, id)).toEqual({ providerID, modelID: id })
+    }
   })
 
-  it("package.json does not declare a default (VS Code strips user overrides that equal the schema default)", () => {
-    expect(prop.default).toBeUndefined()
+  it("leaves the selection unset and does not expose a duplicate VS Code setting", () => {
+    const pkg = JSON.parse(readFileSync(join(__dirname, "../../package.json"), "utf8"))
+    expect(pkg.contributes.configuration.properties["kilo-code.new.autocomplete.model"]).toBeUndefined()
+    expect(getAutocompleteSelection()).toBeNull()
   })
 })

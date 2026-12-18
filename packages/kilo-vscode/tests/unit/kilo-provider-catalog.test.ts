@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test"
+import { describe, expect, it, mock } from "bun:test"
 import type { Config } from "@kilocode/sdk/v2/client"
 import type { AuthContext } from "../../src/kilo-provider/handlers/auth"
 import { createCatalogRetry } from "../../src/kilo-provider/catalog-retry"
@@ -6,18 +6,19 @@ import { createCatalogRetry } from "../../src/kilo-provider/catalog-retry"
 const { KiloProvider } = await import("../../src/KiloProvider")
 
 const external = { id: "external", name: "External", models: { model: { id: "model" } } }
-const catalog = (org: string) => ({
+const catalog = (account: string) => ({
   data: {
     all: [
       {
-        id: "kilo",
-        name: "Kilo Gateway",
-        models: { [`${org}/first`]: { id: `${org}/first` }, [`${org}/model`]: { id: `${org}/model` } },
+        id: "klepa",
+        name: "Klepa",
+        key: "test-key",
+        models: { [`${account}/first`]: { id: `${account}/first` }, [`${account}/model`]: { id: `${account}/model` } },
       },
       external,
     ],
-    connected: ["kilo", "external"],
-    default: { kilo: `${org}/model`, external: "model" },
+    connected: ["klepa", "external"],
+    default: { klepa: `${account}/model`, external: "model" },
   },
 })
 
@@ -25,6 +26,7 @@ type Internals = {
   connectionState: string
   cachedConfigMessage: unknown
   cachedProvidersMessage: unknown
+  providersRetry: boolean
   providersRefresh: Promise<void> | null
   catalogRetry: ReturnType<typeof createCatalogRetry>
   authCtx: AuthContext
@@ -34,10 +36,12 @@ type Internals = {
   reloadAfterAuthChange(): Promise<void>
 }
 
-function setup(list: () => Promise<ReturnType<typeof catalog>>, org: () => string) {
+function setup(list: () => Promise<ReturnType<typeof catalog>>) {
   const client = {
     provider: { list, auth: async () => ({ data: {} }) },
-    kilo: { authStatus: async () => ({ data: { authenticated: true, type: "oauth", organizationId: org() } }) },
+    kilo: {
+      authStatus: mock(async () => ({ data: { authenticated: true, type: "oauth", organizationId: "legacy" } })),
+    },
     config: {
       get: async (): Promise<{ data: Config }> => ({ data: {} }),
       overlay: async () => ({ data: {} }),
@@ -71,13 +75,17 @@ function setup(list: () => Promise<ReturnType<typeof catalog>>, org: () => strin
 }
 
 describe("KiloProvider catalog refresh", () => {
-  it("invalidates cached Kilo data before another account refresh", async () => {
-    const { internal, messages } = setup(
-      async () => catalog("org"),
-      () => "org",
-    )
+  it("invalidates cached Klepa data before another account refresh", async () => {
+    const { internal, messages } = setup(async () => catalog("account"))
     await internal.fetchAndSendProviders()
-    expect(internal.cachedProvidersMessage).toMatchObject({ organizationId: "org", ready: true })
+    expect(internal.cachedProvidersMessage).toMatchObject({
+      organizationId: null,
+      ready: true,
+      authStates: { klepa: "api" },
+      defaultSelection: { providerID: "klepa", modelID: "klepa/auto" },
+      defaults: { klepa: "account/model" },
+    })
+    expect(JSON.stringify(messages)).not.toContain("test-key")
 
     internal.invalidateProviders()
 
@@ -88,21 +96,18 @@ describe("KiloProvider catalog refresh", () => {
   it("publishes only the newest catalog and recommendation after a queued switch", async () => {
     const first = Promise.withResolvers<ReturnType<typeof catalog>>()
     const started = Promise.withResolvers<void>()
-    let org = "a"
+    let account = "a"
     let calls = 0
-    const { internal, messages } = setup(
-      async () => {
-        calls++
-        if (calls !== 1) return catalog(org)
-        started.resolve()
-        return first.promise
-      },
-      () => org,
-    )
+    const { internal, messages } = setup(async () => {
+      calls++
+      if (calls !== 1) return catalog(account)
+      started.resolve()
+      return first.promise
+    })
 
     const before = internal.fetchAndSendProviders()
     await started.promise
-    org = "b"
+    account = "b"
     const after = internal.fetchAndSendProviders()
     first.resolve(catalog("a"))
     await Promise.all([before, after])
@@ -111,25 +116,22 @@ describe("KiloProvider catalog refresh", () => {
     expect(messages).toHaveLength(1)
     expect(messages.at(0)).toMatchObject({
       type: "providersLoaded",
-      organizationId: "b",
+      organizationId: null,
       ready: true,
-      defaults: { kilo: "b/model" },
-      providers: { kilo: { models: { "b/model": { id: "b/model" } } } },
+      defaults: { klepa: "b/model" },
+      providers: { klepa: { models: { "b/model": { id: "b/model" } } } },
     })
   })
 
   it.each([false, true])("preserves a queued refresh through auth invalidation (failure: %s)", async (fail) => {
     const first = Promise.withResolvers<ReturnType<typeof catalog>>()
-    let org = "a"
+    let account = "a"
     let calls = 0
-    const { internal, messages } = setup(
-      async () => (++calls === 1 ? first.promise : catalog(org)),
-      () => org,
-    )
+    const { internal, messages } = setup(async () => (++calls === 1 ? first.promise : catalog(account)))
     const before = internal.fetchAndSendProviders()
     const queued = internal.fetchAndSendProviders()
 
-    org = "b"
+    account = "b"
     internal.authCtx.invalidateProviders()
     if (fail) first.reject(new Error("Old catalog unavailable"))
     if (!fail) first.resolve(catalog("a"))
@@ -140,10 +142,10 @@ describe("KiloProvider catalog refresh", () => {
     expect(messages.at(0)).toEqual({ type: "providersLoading" })
     expect(messages.at(-1)).toMatchObject({
       type: "providersLoaded",
-      organizationId: "b",
+      organizationId: null,
       ready: true,
-      defaults: { kilo: "b/model" },
-      providers: { kilo: { models: { "b/model": { id: "b/model" } } }, external },
+      defaults: { klepa: "b/model" },
+      providers: { klepa: { models: { "b/model": { id: "b/model" } } }, external },
     })
   })
 
@@ -151,10 +153,7 @@ describe("KiloProvider catalog refresh", () => {
     "%s restores a fresh catalog without waiting for config",
     async (type) => {
       const config = Promise.withResolvers<{ data: Config }>()
-      const { internal, messages, client, reloads } = setup(
-        async () => catalog("org"),
-        () => "org",
-      )
+      const { internal, messages, client, reloads } = setup(async () => catalog("account"))
       const preference = { model: "external/model" }
       internal.cachedConfigMessage = { config: preference }
       client.config.get = () => config.promise
@@ -187,22 +186,19 @@ describe("KiloProvider catalog refresh", () => {
     },
   )
 
-  it("global disposal invalidates every view and retries only the new Org while config is delayed", async () => {
+  it("global disposal invalidates every view and publishes only the new account while config is delayed", async () => {
     const config = Promise.withResolvers<{ data: Config }>()
     const first = Promise.withResolvers<ReturnType<typeof catalog>>()
-    let org = "a"
+    let account = "a"
     let delayed = false
     const views = Array.from({ length: 2 }, () =>
-      setup(
-        async () => (delayed && org === "a" ? first.promise : catalog(org)),
-        () => org,
-      ),
+      setup(async () => (delayed && account === "a" ? first.promise : catalog(account))),
     )
     await Promise.all(views.map((view) => view.internal.fetchAndSendProviders()))
     delayed = true
     const pending = views.map((view) => view.internal.fetchAndSendProviders())
     const queued = views.map((view) => view.internal.fetchAndSendProviders())
-    org = "b"
+    account = "b"
     views.at(0)!.internal.authCtx.invalidateProviders()
     for (const view of views) {
       view.client.config.get = () => config.promise
@@ -216,10 +212,10 @@ describe("KiloProvider catalog refresh", () => {
       for (const view of views) {
         expect(view.messages.filter((message) => message.type === "providersLoaded")).toHaveLength(2)
         expect(view.internal.cachedProvidersMessage).toMatchObject({
-          organizationId: "b",
+          organizationId: null,
           ready: true,
-          defaults: { kilo: "b/model" },
-          providers: { kilo: { models: { "b/model": { id: "b/model" } } }, external },
+          defaults: { klepa: "b/model" },
+          providers: { klepa: { models: { "b/model": { id: "b/model" } } }, external },
         })
         expect(view.messages.some((message) => message.type === "configLoaded")).toBe(false)
       }
@@ -231,10 +227,7 @@ describe("KiloProvider catalog refresh", () => {
 
   it("cannot republish an in-flight old catalog after invalidation", async () => {
     const first = Promise.withResolvers<ReturnType<typeof catalog>>()
-    const { internal, messages } = setup(
-      () => first.promise,
-      () => "old",
-    )
+    const { internal, messages } = setup(() => first.promise)
     const pending = internal.fetchAndSendProviders()
 
     internal.invalidateProviders()
@@ -247,13 +240,10 @@ describe("KiloProvider catalog refresh", () => {
 
   it("does not restore an old catalog when the new account cannot load", async () => {
     let fail = false
-    const { internal, messages } = setup(
-      async () => {
-        if (fail) throw new Error("Catalog unavailable")
-        return catalog("old")
-      },
-      () => "old",
-    )
+    const { internal, messages } = setup(async () => {
+      if (fail) throw new Error("Catalog unavailable")
+      return catalog("old")
+    })
     await internal.fetchAndSendProviders()
     internal.invalidateProviders()
     fail = true
@@ -264,102 +254,67 @@ describe("KiloProvider catalog refresh", () => {
     expect(internal.cachedProvidersMessage).toBeNull()
   })
 
-  it("flags an organization's failed Kilo catalog and refetches until it recovers", async () => {
-    let failed = true
-    const { internal, messages } = setup(
-      async () =>
-        failed
-          ? { data: { all: [external], connected: ["external"], default: { external: "model" }, failed: ["kilo"] } }
-          : catalog("org"),
-      () => "org",
-    )
-    const scheduled: Array<() => void> = []
-    internal.catalogRetry.dispose()
-    internal.catalogRetry = createCatalogRetry({
-      refresh: () => void internal.fetchAndSendProviders(),
-      schedule: (run) => {
-        scheduled.push(run)
-        return () => {}
+  it("ignores the legacy gateway even if the server advertises it alongside Klepa", async () => {
+    const result = catalog("current")
+    const legacy = { id: "kilo", name: "Kilo Gateway", models: { model: { id: "model" } } }
+    const { internal, client, messages } = setup(async () => ({
+      data: {
+        ...result.data,
+        all: [...result.data.all, legacy],
+        connected: [...result.data.connected, "kilo"],
+        default: { ...result.data.default, kilo: "model" },
       },
-    })
-
+    }))
     await internal.fetchAndSendProviders()
-    expect(messages.at(-1)).toMatchObject({ type: "providersLoaded", kiloUnavailable: true })
-    expect(scheduled).toHaveLength(1)
+    expect(client.kilo.authStatus).not.toHaveBeenCalled()
+    expect(messages.at(-1)).toMatchObject({ ready: true, organizationId: null, connected: ["klepa", "external"] })
+    expect(messages.at(-1)?.defaults).toEqual(result.data.default)
+    expect(messages.at(-1)?.providers).not.toHaveProperty("kilo")
+  })
 
-    failed = false
-    scheduled.at(0)?.()
-    await internal.providersRefresh
+  it("does not schedule gateway retries for a legacy catalog failure", async () => {
+    const { internal, messages } = setup(async () => ({
+      data: { ...catalog("current").data, failed: ["kilo"] },
+    }))
+    const schedule = mock(() => () => {})
+    internal.catalogRetry.dispose()
+    internal.catalogRetry = createCatalogRetry({ refresh: () => void internal.fetchAndSendProviders(), schedule })
+    await internal.fetchAndSendProviders()
     expect(messages.at(-1)).toMatchObject({
       type: "providersLoaded",
       kiloUnavailable: false,
-      providers: { kilo: { models: { "org/model": { id: "org/model" } } } },
+      defaults: { klepa: "current/model" },
     })
-    expect(scheduled).toHaveLength(1)
+    expect(schedule).not.toHaveBeenCalled()
   })
 
-  it("keeps retrying after a failed refetch while the Kilo catalog stays unavailable", async () => {
-    const steps = ["failed", "reject", "recovered"]
-    const { internal, messages } = setup(
-      async () => {
-        const step = steps.shift()
-        if (step === "reject") throw new Error("offline")
-        if (step === "failed")
-          return {
-            data: { all: [external], connected: ["external"], default: { external: "model" }, failed: ["kilo"] },
-          }
-        return catalog("org")
-      },
-      () => "org",
-    )
-    const scheduled: Array<() => void> = []
-    internal.catalogRetry.dispose()
-    internal.catalogRetry = createCatalogRetry({
-      refresh: () => void internal.fetchAndSendProviders(),
-      schedule: (run) => {
-        scheduled.push(run)
-        return () => {}
-      },
+  it("marks an initial failure for retry on reconnect and clears the retry flag after recovery", async () => {
+    let offline = true
+    const { internal, messages } = setup(async () => {
+      if (offline) throw new Error("offline")
+      return catalog("recovered")
     })
-
     await internal.fetchAndSendProviders()
-    expect(messages.at(-1)).toMatchObject({ type: "providersLoaded", kiloUnavailable: true })
-    scheduled.at(0)?.()
-    await internal.providersRefresh
-    expect(scheduled).toHaveLength(2)
-
-    scheduled.at(1)?.()
-    await internal.providersRefresh
-    expect(messages.at(-1)).toMatchObject({ type: "providersLoaded", kiloUnavailable: false })
-    expect(scheduled).toHaveLength(2)
-  })
-
-  it("does not flag a failed Kilo catalog outside an organization", async () => {
-    const { internal, messages } = setup(
-      async () => ({
-        data: { all: [external], connected: ["external"], default: { external: "model" }, failed: ["kilo"] },
-      }),
-      () => "",
-    )
+    expect(internal.providersRetry).toBe(true)
+    expect(messages).toEqual([])
+    offline = false
     await internal.fetchAndSendProviders()
-    expect(messages.at(-1)).toMatchObject({ type: "providersLoaded", kiloUnavailable: false })
+    expect(internal.providersRetry).toBe(false)
+    expect(messages).toMatchObject([{ type: "providersLoaded", defaults: { klepa: "recovered/model" } }])
   })
 
   it("refreshes providers when the model catalog is refreshed", async () => {
-    let org = "a"
-    const { internal, messages } = setup(
-      async () => catalog(org),
-      () => org,
-    )
+    let account = "a"
+    const { internal, messages } = setup(async () => catalog(account))
     await internal.fetchAndSendProviders()
-    org = "b"
+    account = "b"
     internal.handleEvent({ type: "models-dev.refreshed", properties: {} }, "global")
     expect(internal.providersRefresh).not.toBeNull()
     await internal.providersRefresh
     expect(messages.at(-1)).toMatchObject({
       type: "providersLoaded",
-      organizationId: "b",
-      defaults: { kilo: "b/model" },
+      organizationId: null,
+      defaults: { klepa: "b/model" },
     })
   })
 })

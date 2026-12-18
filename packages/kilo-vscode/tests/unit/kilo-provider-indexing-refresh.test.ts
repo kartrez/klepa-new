@@ -196,7 +196,7 @@ describe("KiloProvider indexing refresh", () => {
     ])
   })
 
-  it("reloadAfterAuthChange refreshes providers immediately but waits for config before indexing", async () => {
+  it("refreshes providers immediately and loads agent data after config without an indexing request", async () => {
     const provider = new KiloProvider({} as never, {} as never)
     const internal = provider as unknown as Internals
     const calls: string[] = []
@@ -236,7 +236,7 @@ describe("KiloProvider indexing refresh", () => {
       await pending
     }
 
-    expect(calls.indexOf("indexing")).toBeGreaterThan(calls.indexOf("configured"))
+    expect(calls).toEqual(["providers", "config", "configured", "agents", "skills", "commands"])
   })
 
   it("handleUpdateConfig no longer eagerly fetches indexing status", async () => {
@@ -514,7 +514,7 @@ describe("KiloProvider indexing refresh", () => {
     }
   })
 
-  it("refreshes indexing on SSE reconnect without waiting for profile", async () => {
+  it("retries the catalog on reconnect without fetching indexing or the gateway profile", async () => {
     const fixture = indexing()
     const callback = Promise.withResolvers<(state: Internals["connectionState"]) => Promise<void>>()
     const subscribe = () => () => {}
@@ -538,21 +538,23 @@ describe("KiloProvider indexing refresh", () => {
     await fixture.internal.initializeConnection()
     expect(fixture.internal.connectionState).toBe("disconnected")
 
-    const profile = Promise.withResolvers<{ data: null }>()
     const calls: string[] = []
     fixture.service.getClient = () => fixture.client
-    fixture.client.kilo.profile = () => profile.promise
+    fixture.client.kilo.profile = async () => {
+      calls.push("profile")
+      return { data: null }
+    }
+    fixture.internal.fetchAndSendProviders = async () => {
+      calls.push("providers")
+    }
     fixture.internal.fetchAndSendIndexingStatus = async () => {
       calls.push("indexing")
     }
 
-    const syncing = (await callback.promise)("connected")
-    try {
-      expect(calls).toEqual(["indexing"])
-    } finally {
-      profile.resolve({ data: null })
-      await syncing
-    }
+    const reconnect = await callback.promise
+    await reconnect("connected")
+    expect(calls).toEqual(["providers"])
+    expect(fixture.messages).toContainEqual({ type: "profileData", data: null })
   })
 
   it("forwards indexing.status when directory only differs by Windows drive casing", () => {

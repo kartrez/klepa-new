@@ -292,11 +292,6 @@ export const dict = {
   "error.promotionLimit.description":
     "Registriere dich kostenlos, um weiterzumachen und über 500 Modelle zu entdecken. Dauert 2 Minuten, keine Kreditkarte nötig. Oder komm später wieder.",
   "error.promotionLimit.action": "Registrieren",
-  "error.providerAuth.title": "{{provider}} hat Sie abgemeldet",
-  "error.providerAuth.description": "Verbinden Sie {{provider}} erneut und senden Sie Ihre Nachricht noch einmal.",
-  "error.providerAuth.chatgpt.title": "OpenAI hat Sie abgemeldet",
-  "error.providerAuth.chatgpt.description":
-    "Melden Sie sich erneut bei ChatGPT an und senden Sie Ihre Nachricht noch einmal, um weiterhin Codex-Modelle zu verwenden.",
 
   "provider.failure.unauthorized": "Anmeldedaten abgelehnt (HTTP {{status}}). Melden Sie sich erneut an.",
   "provider.failure.unauthorizedNoStatus": "Anmeldedaten abgelehnt. Melden Sie sich erneut an.",
@@ -451,7 +446,6 @@ export const dict = {
   "sound.option.yup05": "Ja 05",
   "sound.option.yup06": "Ja 06",
 
-  "prompt.action.indexing": "Indizierungseinstellungen",
   "settings.indexing.dimension.description":
     "Leer lassen, um die Embedding-Dimension automatisch aus dem Modell zu erkennen.",
   "settings.indexing.dimension.placeholder": "Auto",
@@ -631,7 +625,6 @@ export const dict = {
   "session.delete.button": "Sitzung löschen",
   "session.untitled": "Unbenannt",
   "session.current": "Aktuelle Sitzung",
-  "session.history.sources": "Quelle des Verlaufs",
   "session.recent": "Kürzlich",
   "session.showHistory": "Verlauf anzeigen",
   "session.search.placeholder": "Sitzungen suchen...",
@@ -643,11 +636,7 @@ export const dict = {
   "session.tabs.switcher.busy": "In Arbeit",
   "session.tabs.switcher.scheduled": "Geplant",
   "session.tabs.pinHint": "Umschalt+Klick zum Anheften oder Lösen",
-  "session.tab.local": "Lokal",
-  "session.tab.cloud": "Cloud",
-  "session.tab.worktree": "Arbeitsbaum",
   "session.cloud.repoOnly": "Nur dieses Repository",
-  "session.cloud.import": "Aus der Cloud importieren",
   "feedback.button": "Feedback & Support",
   "feedback.dialog.message": "Wir würden uns freuen, Ihr Feedback zu hören oder Ihnen bei Problemen zu helfen.",
   "feedback.dialog.telegram": "Message us on Telegram — ",
@@ -748,7 +737,6 @@ export const dict = {
   "profile.usage.status.notInPlan": "Nicht im Tarif",
   "profile.usage.status.exhausted": "Aufgebraucht",
   "profile.action.dashboard": "Dashboard",
-  "profile.action.topUp": "Aufladen",
   "profile.pass.subscribe": "Hol dir Kilo Pass, um Guthaben hinzuzufügen und Boni zu verdienen",
   "profile.pass.bonus": "Bonus",
   "profile.pass.usage": "Verbrauch in diesem Monat",
@@ -1272,8 +1260,6 @@ export const dict = {
   "settings.context.memory.storage.path": "{{path}}",
   "settings.context.memory.storage.enable": "Enable memory to create project memory files.",
   "settings.context.memory.inspect": "Prüfen",
-  "chat.memory.project.disabled": "Projektspeicher deaktiviert",
-  "chat.memory.project.empty": "This project doesn't have any memory yet. It will start showing after you use Kilo.",
   "chat.memory.command.failed": "Speicherbefehl fehlgeschlagen",
   "chat.memory.updated": "Memory updated",
   "chat.memory.rebuild": "Memory index rebuilt",

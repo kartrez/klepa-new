@@ -358,18 +358,17 @@ describe("Memory control placement contract (source)", () => {
     expect(header).not.toContain('name="memory"')
   })
 
-  it("shows storage inspection in settings without a manual rebuild action", () => {
-    expect(settings).toContain("settings.context.memory.storage.title")
-    expect(settings).toContain("settings.context.memory.status.enabledTokens")
-    expect(settings).toContain("memory.inspect()")
+  it("keeps memory inspection and rebuild controls out of Klepa settings", () => {
+    expect(settings).not.toContain("settings.context.memory.")
+    expect(settings).not.toContain("memory.inspect()")
     expect(settings).not.toContain("memory.rebuild()")
     expect(settings).not.toContain("lastOperationCount")
     expect(settings).not.toContain("sessionTokens")
   })
 
-  it("expands bare memory commands into inline completion", () => {
-    expect(prompt).toContain('const value = "/memory "')
-    expect(prompt).toContain("slash.onInput(value, value.length)")
+  it("keeps general slash completion without a special memory command", () => {
+    expect(prompt).not.toContain('"/memory "')
+    expect(prompt).toContain("slash.onInput(val, target.selectionStart ?? val.length)")
   })
 })
 

@@ -233,7 +233,6 @@ export const dict = {
   "prompt.action.autoApprove.sandboxExcluded": "Les demandes d’escalade du bac à sable sont toujours exclues.",
   "prompt.action.enhanceDescription":
     "Le bouton 'Améliorer la requête' aide à améliorer votre demande en fournissant un contexte supplémentaire, des clarifications ou des reformulations. Essayez de taper une demande ici et cliquez à nouveau sur le bouton pour voir comment cela fonctionne.",
-  "prompt.action.indexing": "Paramètres d'indexation",
   "prompt.action.sandbox.enable": "Activer le sandbox",
   "prompt.action.sandbox.disable": "Désactiver le sandbox",
   "prompt.action.sandbox.enabled":
@@ -287,11 +286,6 @@ export const dict = {
   "error.promotionLimit.description":
     "Inscrivez-vous gratuitement pour continuer et explorer plus de 500 modèles. 2 minutes, sans carte bancaire. Ou revenez plus tard.",
   "error.promotionLimit.action": "S'inscrire",
-  "error.providerAuth.title": "{{provider}} vous a déconnecté",
-  "error.providerAuth.description": "Reconnectez {{provider}}, puis renvoyez votre message.",
-  "error.providerAuth.chatgpt.title": "OpenAI vous a déconnecté",
-  "error.providerAuth.chatgpt.description":
-    "Reconnectez-vous à ChatGPT, puis renvoyez votre message pour continuer à utiliser les modèles Codex.",
 
   "provider.failure.unauthorized": "Identifiants refusés (HTTP {{status}}). Reconnectez-vous.",
   "provider.failure.unauthorizedNoStatus": "Identifiants refusés. Reconnectez-vous.",
@@ -627,7 +621,6 @@ export const dict = {
   "session.delete.button": "Supprimer la session",
   "session.untitled": "Sans titre",
   "session.current": "Session actuelle",
-  "session.history.sources": "Source de l'historique",
   "session.recent": "Récentes",
   "session.showHistory": "Afficher l'historique",
   "session.search.placeholder": "Rechercher des sessions...",
@@ -639,11 +632,7 @@ export const dict = {
   "session.tabs.switcher.busy": "En cours",
   "session.tabs.switcher.scheduled": "Programmé",
   "session.tabs.pinHint": "Maj+clic pour épingler ou détacher",
-  "session.tab.local": "Local",
-  "session.tab.cloud": "Cloud",
-  "session.tab.worktree": "Arbre de travail",
   "session.cloud.repoOnly": "Uniquement ce dépôt",
-  "session.cloud.import": "Importer depuis le cloud",
   "feedback.button": "Commentaires & support",
   "feedback.dialog.message":
     "Nous aimerions recueillir vos commentaires ou vous aider avec les problèmes que vous rencontrez.",
@@ -749,7 +738,6 @@ export const dict = {
   "profile.usage.status.notInPlan": "Non inclus dans le forfait",
   "profile.usage.status.exhausted": "Épuisé",
   "profile.action.dashboard": "Tableau de bord",
-  "profile.action.topUp": "Recharger",
   "profile.pass.subscribe": "Obtenez Kilo Pass pour ajouter des crédits et gagner des bonus",
   "profile.pass.bonus": "Bonus",
   "profile.pass.usage": "Consommation de ce mois-ci",
@@ -1279,8 +1267,6 @@ export const dict = {
   "settings.context.memory.storage.path": "{{path}}",
   "settings.context.memory.storage.enable": "Enable memory to create project memory files.",
   "settings.context.memory.inspect": "Inspecter",
-  "chat.memory.project.disabled": "Mémoire du projet désactivée",
-  "chat.memory.project.empty": "This project doesn't have any memory yet. It will start showing after you use Kilo.",
   "chat.memory.command.failed": "La commande de mémoire a échoué",
   "chat.memory.updated": "Memory updated",
   "chat.memory.rebuild": "Memory index rebuilt",

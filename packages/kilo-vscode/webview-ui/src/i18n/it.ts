@@ -200,7 +200,6 @@ export const dict = {
   "prompt.mcp.provider": "MCP {{name}}",
   "prompt.mcp.openSettings": "Apri nelle Impostazioni",
   "prompt.mcp.signIn.busy": "Accesso in corso…",
-  "prompt.action.indexing": "Impostazioni indicizzazione",
   "prompt.action.autoApprove.enable": "Abilita approvazione automatica",
   "prompt.action.autoApprove.disable": "Disabilita approvazione automatica",
   "prompt.action.autoApprove.enabled":
@@ -455,7 +454,6 @@ export const dict = {
   "session.current": "Sessione corrente",
   "session.recent": "Recenti",
   "session.showHistory": "Mostra cronologia",
-  "session.history.sources": "Origine cronologia",
   "session.search.placeholder": "Cerca sessioni...",
   "session.empty": "Ancora nessuna sessione. Fai clic su + per avviare una nuova conversazione.",
   "session.tabs.switcher.open": "Mostra schede aperte",
@@ -465,11 +463,7 @@ export const dict = {
   "session.tabs.switcher.busy": "In corso",
   "session.tabs.switcher.scheduled": "Programmato",
   "session.tabs.pinHint": "Shift+clic per fissare o sbloccare",
-  "session.tab.local": "Locale",
-  "session.tab.cloud": "Cloud",
-  "session.tab.worktree": "Albero di lavoro",
   "session.cloud.repoOnly": "Solo questa repository",
-  "session.cloud.import": "Importa sessione",
   "feedback.button": "Feedback e supporto",
   "feedback.dialog.message": "Ci piacerebbe ricevere feedback o aiutarti con eventuali problemi.",
   "feedback.dialog.telegram": "Message us on Telegram — ",
@@ -566,7 +560,6 @@ export const dict = {
   "profile.usage.status.notInPlan": "Non incluso nel piano",
   "profile.usage.status.exhausted": "Esaurito",
   "profile.action.dashboard": "Dashboard",
-  "profile.action.topUp": "Ricarica",
   "profile.pass.subscribe": "Ottieni Kilo Pass per aggiungere crediti e guadagnare bonus",
   "profile.pass.bonus": "Bonus",
   "profile.pass.usage": "Utilizzo di questo mese",
@@ -1100,8 +1093,6 @@ export const dict = {
   "settings.context.memory.storage.path": "{{path}}",
   "settings.context.memory.storage.enable": "Enable memory to create project memory files.",
   "settings.context.memory.inspect": "Ispeziona",
-  "chat.memory.project.disabled": "Memoria del progetto disattivata",
-  "chat.memory.project.empty": "This project doesn't have any memory yet. It will start showing after you use Kilo.",
   "chat.memory.command.failed": "Comando memoria non riuscito",
   "chat.memory.updated": "Memory updated",
   "chat.memory.rebuild": "Memory index rebuilt",
@@ -1415,11 +1406,6 @@ export const dict = {
   "toast.session.rename.invalid.title": "Titolo sessione non valido",
 
   // Error provider auth
-  "error.providerAuth.title": "{{provider}} ti ha disconnesso",
-  "error.providerAuth.description": "Riconnetti {{provider}}, quindi invia di nuovo il tuo messaggio.",
-  "error.providerAuth.chatgpt.title": "OpenAI ti ha disconnesso",
-  "error.providerAuth.chatgpt.description":
-    "Accedi di nuovo con ChatGPT, quindi invia di nuovo il tuo messaggio per continuare a usare i modelli Codex.",
 
   // Provider failure
   "provider.failure.unauthorized": "Credenziali rifiutate (HTTP {{status}}). Accedi di nuovo.",

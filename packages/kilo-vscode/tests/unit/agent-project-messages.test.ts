@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it, expect } from "bun:test"
 import * as fs from "fs"
-import * as os from "os"
+import { projectTempRoot } from "../helpers/project-temp-root"
 import * as path from "path"
 import { execFileSync } from "child_process"
 import { GitOps } from "../../src/agent-manager/GitOps"
@@ -38,7 +38,7 @@ afterEach(() => {
 })
 
 function directory() {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "kilo-am-msg-")))
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(projectTempRoot(), "kilo-am-msg-")))
   directories.push(dir)
   return dir
 }

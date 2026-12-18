@@ -1,4 +1,5 @@
-import type { ModelSelection, Provider } from "../types/messages"
+import type { ModelSelection, Provider, ProvidersLoadedMessage } from "../types/messages"
+import { KILO_PROVIDER_ID } from "../../../src/shared/provider-model"
 import { resolveModelSelection } from "./model-selection"
 import { GPT_CHAT_BY_PROVIDER_ID, normalizeKlepaModelId } from "../../../src/shared/gpt-chat-by"
 
@@ -109,22 +110,30 @@ export function applyModel(
 
 export function pruneInvalidModelSelections(
   store: ModelStore,
-  providers: Record<string, Provider>,
-  connected: string[],
+  catalog: Pick<
+    ProvidersLoadedMessage,
+    "providers" | "connected" | "ready" | "organizationId" | "kiloUnavailable" | "failures"
+  >,
 ): {
   sessionOverrides: Record<string, Record<string, ModelSelection>>
   recentModels: ModelSelection[]
 } {
+  // A partial catalog or an organization filter does not prove a model was removed.
+  // Resolution still checks availability before a selection can be used.
+  if (catalog.ready === false) return { sessionOverrides: store.sessionOverrides, recentModels: store.recentModels }
+  const { providers, connected } = catalog
+  const unavailable = new Set(catalog.failures?.map((failure) => failure.providerID))
+  if (catalog.organizationId || catalog.kiloUnavailable) unavailable.add(KILO_PROVIDER_ID)
+
   const modelKey = (selection: ModelSelection) =>
-    selection.providerID === GPT_CHAT_BY_PROVIDER_ID
-      ? normalizeKlepaModelId(selection.modelID)
-      : selection.modelID
+    selection.providerID === GPT_CHAT_BY_PROVIDER_ID ? normalizeKlepaModelId(selection.modelID) : selection.modelID
 
   const valid = (selection: ModelSelection) => {
+    if (unavailable.has(selection.providerID)) return true
     const provider = providers[selection.providerID]
     if (!provider) return false
     if (
-      selection.providerID !== "kilo" &&
+      selection.providerID !== KILO_PROVIDER_ID &&
       selection.providerID !== GPT_CHAT_BY_PROVIDER_ID &&
       !connected.includes(selection.providerID)
     ) {

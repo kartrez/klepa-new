@@ -283,11 +283,6 @@ export const dict = {
   "error.promotionLimit.description":
     "Tilmeld dig gratis for at fortsætte og udforske over 500 modeller. Tager 2 minutter, intet kreditkort nødvendigt. Eller kom tilbage senere.",
   "error.promotionLimit.action": "Tilmeld dig",
-  "error.providerAuth.title": "{{provider}} har logget dig af",
-  "error.providerAuth.description": "Forbind til {{provider}} igen, og send din besked på ny.",
-  "error.providerAuth.chatgpt.title": "OpenAI har logget dig af",
-  "error.providerAuth.chatgpt.description":
-    "Log ind med ChatGPT igen, og send din besked på ny for at fortsætte med at bruge Codex-modeller.",
 
   "provider.failure.unauthorized": "Loginoplysninger blev afvist (HTTP {{status}}). Log ind igen.",
   "provider.failure.unauthorizedNoStatus": "Loginoplysninger blev afvist. Log ind igen.",
@@ -441,7 +436,6 @@ export const dict = {
   "sound.option.yup05": "Ja 05",
   "sound.option.yup06": "Ja 06",
 
-  "prompt.action.indexing": "Indekseringsindstillinger",
 
   "settings.indexing.title": "Indeksering",
   "settings.indexing.enable.title": "Aktivér indeksering",
@@ -619,7 +613,6 @@ export const dict = {
   "session.delete.button": "Slet session",
   "session.untitled": "Unavngivet",
   "session.current": "Aktuel session",
-  "session.history.sources": "Historikkilde",
   "session.recent": "Seneste",
   "session.showHistory": "Vis historik",
   "session.search.placeholder": "Søg sessioner...",
@@ -631,11 +624,7 @@ export const dict = {
   "session.tabs.switcher.busy": "Arbejder",
   "session.tabs.switcher.scheduled": "Planlagt",
   "session.tabs.pinHint": "Skift+klik for at fastgøre eller frigøre",
-  "session.tab.local": "Lokal",
-  "session.tab.cloud": "Sky",
-  "session.tab.worktree": "Arbejdstræ",
   "session.cloud.repoOnly": "Kun dette repository",
-  "session.cloud.import": "Importér fra skyen",
   "feedback.button": "Feedback & support",
   "feedback.dialog.message": "Vi vil gerne høre din feedback eller hjælpe med eventuelle problemer, du oplever.",
   "feedback.dialog.telegram": "Message us on Telegram — ",
@@ -736,7 +725,6 @@ export const dict = {
   "profile.usage.status.notInPlan": "Ikke i abonnement",
   "profile.usage.status.exhausted": "Opbrugt",
   "profile.action.dashboard": "Dashboard",
-  "profile.action.topUp": "Fyld op",
   "profile.pass.subscribe": "Få Kilo Pass for at tilføje kredit og optjene bonusser",
   "profile.pass.bonus": "Bonus",
   "profile.pass.usage": "Denne måneds forbrug",
@@ -1244,8 +1232,6 @@ export const dict = {
   "settings.context.memory.storage.path": "{{path}}",
   "settings.context.memory.storage.enable": "Enable memory to create project memory files.",
   "settings.context.memory.inspect": "Inspicér",
-  "chat.memory.project.disabled": "Projekthukommelse deaktiveret",
-  "chat.memory.project.empty": "This project doesn't have any memory yet. It will start showing after you use Kilo.",
   "chat.memory.command.failed": "Hukommelseskommando mislykkedes",
   "chat.memory.updated": "Memory updated",
   "chat.memory.rebuild": "Memory index rebuilt",

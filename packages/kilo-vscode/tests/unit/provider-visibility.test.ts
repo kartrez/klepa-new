@@ -114,12 +114,12 @@ describe("disabledProviderOptions", () => {
 })
 
 describe("providersWithKiloFallback", () => {
-  it("adds Kilo when backend providers omit it", () => {
+  it("uses the Klepa label for the fallback provider", () => {
     const providers = providersWithKiloFallback({
       anthropic: { id: "anthropic", name: "Anthropic", env: [], models: {} },
     })
 
-    expect(providers.kilo?.name).toBe("Kilo Gateway")
+    expect(providers.kilo?.name).toBe("Klepa")
     expect(providers.anthropic?.name).toBe("Anthropic")
   })
 

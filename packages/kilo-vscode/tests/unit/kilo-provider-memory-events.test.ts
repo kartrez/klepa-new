@@ -70,12 +70,12 @@ describe("KiloProvider memory events", () => {
       sessionID: "ses_bg",
       detail: { type: "saved", message: "Saved project memory" },
     })
-    expect(posts).toContainEqual(expect.objectContaining({ type: "memoryLoaded", sessionID: "ses_bg" }))
     expect(posts).not.toContainEqual(expect.objectContaining({ type: "memoryEvent", sessionID: "ses_active" }))
-    expect(calls).toEqual(["/worktree"])
+    expect(posts).not.toContainEqual(expect.objectContaining({ type: "memoryLoaded" }))
+    expect(calls).toEqual([])
   })
 
-  it("also refreshes the active session for same-directory memory events", async () => {
+  it("also notifies the active session in the same directory without polling memory", async () => {
     const calls: string[] = []
     const posts: unknown[] = []
     const client = {
@@ -122,12 +122,11 @@ describe("KiloProvider memory events", () => {
       sessionID: "ses_active",
       detail: { type: "saved", message: "Saved project memory" },
     })
-    expect(posts).toContainEqual(expect.objectContaining({ type: "memoryLoaded", sessionID: "ses_bg" }))
-    expect(posts).toContainEqual(expect.objectContaining({ type: "memoryLoaded", sessionID: "ses_active" }))
-    expect(calls).toEqual(["/repo", "/repo"])
+    expect(posts).not.toContainEqual(expect.objectContaining({ type: "memoryLoaded" }))
+    expect(calls).toEqual([])
   })
 
-  it("refreshes status without forwarding transient memory errors", async () => {
+  it("ignores transient memory errors without polling status", async () => {
     const calls: string[] = []
     const posts: unknown[] = []
     const client = {
@@ -160,8 +159,8 @@ describe("KiloProvider memory events", () => {
     await item.memory.idle()
 
     expect(posts).not.toContainEqual(expect.objectContaining({ type: "memoryEvent" }))
-    expect(posts).toContainEqual(expect.objectContaining({ type: "memoryLoaded", sessionID: "ses_active" }))
-    expect(calls).toEqual(["/repo"])
+    expect(posts).not.toContainEqual(expect.objectContaining({ type: "memoryLoaded" }))
+    expect(calls).toEqual([])
   })
 
   it("uses the project directory when toggling memory", async () => {

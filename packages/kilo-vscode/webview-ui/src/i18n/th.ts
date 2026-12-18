@@ -228,7 +228,6 @@ export const dict = {
   "prompt.action.autoApprove.sandboxExcluded": "พร้อมท์การออกจากแซนด์บ็อกซ์จะถูกยกเว้นเสมอ",
   "prompt.action.enhanceDescription":
     "ปุ่ม 'ปรับปรุงพรอมต์' ช่วยปรับปรุงพรอมต์ของคุณโดยให้บริบทเพิ่มเติม ชี้แจง หรือเขียนใหม่ ลองพิมพ์พรอมต์ที่นี่และคลิกปุ่มอีกครั้งเพื่อดูว่ามันทำงานอย่างไร",
-  "prompt.action.indexing": "การตั้งค่าการสร้างดัชนี",
   "prompt.action.sandbox.enable": "เปิดใช้งาน sandbox",
   "prompt.action.sandbox.disable": "ปิดใช้งาน sandbox",
   "prompt.action.sandbox.enabled":
@@ -281,11 +280,6 @@ export const dict = {
   "error.promotionLimit.description":
     "สมัครฟรีเพื่อดำเนินการต่อและสำรวจโมเดลกว่า 500 รายการ ใช้เวลา 2 นาที ไม่ต้องใช้บัตรเครดิต หรือกลับมาทีหลัง",
   "error.promotionLimit.action": "สมัครสมาชิก",
-  "error.providerAuth.title": "{{provider}} ออกจากระบบของคุณแล้ว",
-  "error.providerAuth.description": "เชื่อมต่อ {{provider}} อีกครั้ง จากนั้นส่งข้อความของคุณใหม่",
-  "error.providerAuth.chatgpt.title": "OpenAI ออกจากระบบของคุณแล้ว",
-  "error.providerAuth.chatgpt.description":
-    "เข้าสู่ระบบ ChatGPT อีกครั้ง จากนั้นส่งข้อความของคุณใหม่เพื่อใช้งานโมเดล Codex ต่อไป",
 
   "provider.failure.unauthorized": "ข้อมูลรับรองถูกปฏิเสธ (HTTP {{status}}) โปรดเข้าสู่ระบบอีกครั้ง",
   "provider.failure.unauthorizedNoStatus": "ข้อมูลรับรองถูกปฏิเสธ โปรดเข้าสู่ระบบอีกครั้ง",
@@ -612,7 +606,6 @@ export const dict = {
   "session.delete.button": "ลบเซสชัน",
   "session.untitled": "ไม่มีชื่อ",
   "session.current": "เซสชันปัจจุบัน",
-  "session.history.sources": "แหล่งที่มาของประวัติ",
   "session.recent": "ล่าสุด",
   "session.showHistory": "แสดงประวัติ",
   "session.search.placeholder": "ค้นหาเซสชัน...",
@@ -624,11 +617,7 @@ export const dict = {
   "session.tabs.switcher.busy": "กำลังทำงาน",
   "session.tabs.switcher.scheduled": "ตั้งเวลาไว้",
   "session.tabs.pinHint": "Shift+คลิกเพื่อปักหมุดหรือเลิกปักหมุด",
-  "session.tab.local": "ในเครื่อง",
-  "session.tab.cloud": "คลาวด์",
-  "session.tab.worktree": "เวิร์กทรี Git",
   "session.cloud.repoOnly": "เฉพาะรีโพซิทอรีนี้",
-  "session.cloud.import": "นำเข้าจากคลาวด์",
   "feedback.button": "ข้อเสนอแนะและการสนับสนุน",
   "feedback.dialog.message": "เรายินดีรับฟังข้อเสนอแนะของคุณหรือช่วยแก้ไขปัญหาที่คุณพบ",
   "feedback.dialog.telegram": "Message us on Telegram — ",
@@ -727,7 +716,6 @@ export const dict = {
   "profile.usage.status.notInPlan": "ไม่รวมอยู่ในแผน",
   "profile.usage.status.exhausted": "ใช้หมดแล้ว",
   "profile.action.dashboard": "แดชบอร์ด",
-  "profile.action.topUp": "เติมเงิน",
   "profile.pass.subscribe": "รับ Kilo Pass เพื่อเพิ่มเครดิตและรับโบนัส",
   "profile.pass.bonus": "โบนัส",
   "profile.pass.usage": "การใช้งานเดือนนี้",
@@ -1222,8 +1210,6 @@ export const dict = {
   "settings.context.memory.storage.path": "{{path}}",
   "settings.context.memory.storage.enable": "Enable memory to create project memory files.",
   "settings.context.memory.inspect": "ตรวจสอบ",
-  "chat.memory.project.disabled": "ปิดใช้ความจำของโปรเจกต์แล้ว",
-  "chat.memory.project.empty": "This project doesn't have any memory yet. It will start showing after you use Kilo.",
   "chat.memory.command.failed": "คำสั่งความจำล้มเหลว",
   "chat.memory.updated": "Memory updated",
   "chat.memory.rebuild": "Memory index rebuilt",

@@ -57,19 +57,7 @@ const dispose = render(
       <LanguageProvider languageOverride={() => "en"}>
         <ConfigProvider>
           <DialogProvider>
-            <Show
-              when={open()}
-              fallback={
-                <AboutKiloCodeTab
-                  port={null}
-                  connectionState="disconnected"
-                  onMigrationClick={(source) => {
-                    assert.equal(source, "roo")
-                    setOpen(true)
-                  }}
-                />
-              }
-            >
+            <Show when={open()} fallback={<AboutKiloCodeTab port={null} connectionState="disconnected" />}>
               <MigrationWizard onBack={() => close("back")} onComplete={() => close("complete")} />
             </Show>
           </DialogProvider>
@@ -114,8 +102,12 @@ const catalog = {
 }
 
 assert.equal(requests().length, 0)
-assert.doesNotMatch(root.textContent ?? "", /Legacy Migration|Migrate from Legacy Version/)
-button("Import Sessions from Roo Code").click()
+assert.doesNotMatch(
+  root.textContent ?? "",
+  /Legacy Migration|Migrate from Legacy Version|Import Sessions from Roo Code/,
+)
+// Klepa does not offer migration in Settings. Exercise the standalone wizard directly.
+setOpen(true)
 const first = requests().at(-1)!
 assert.equal(first.source, "roo")
 assert(first.operationId)
@@ -124,7 +116,7 @@ assert.match(root.textContent ?? "", /No Roo Code sessions found/)
 button("Back").click()
 assert.deepEqual(closed, ["back"])
 assert.equal(starts().length, 0)
-button("Import Sessions from Roo Code").click()
+setOpen(true)
 const request = requests().at(-1)!
 assert.notEqual(request.operationId, first.operationId)
 const scope = { source: "roo", operationId: request.operationId }
@@ -240,7 +232,7 @@ button("Done").click()
 assert.deepEqual(closed, ["back", "complete"])
 assert.equal(sent.at(-1)?.type, "loadSessions")
 
-button("Import Sessions from Roo Code").click()
+setOpen(true)
 const latest = requests().at(-1)!
 emit({ source: "roo", operationId: latest.operationId, type: "migrationData", data: { sessions } })
 button("Import Sessions").click()

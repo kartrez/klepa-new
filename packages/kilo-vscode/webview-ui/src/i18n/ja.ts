@@ -230,7 +230,6 @@ export const dict = {
   "prompt.action.autoApprove.sandboxExcluded": "サンドボックスからの脱出プロンプトは常に対象外です。",
   "prompt.action.enhanceDescription":
     "「プロンプトを強化」ボタンは、追加コンテキスト、説明、または言い換えを提供することで、リクエストを改善します。ここにリクエストを入力し、ボタンを再度クリックして動作を確認してください。",
-  "prompt.action.indexing": "インデックス設定",
   "prompt.action.sandbox.enable": "サンドボックスを有効化",
   "prompt.action.sandbox.disable": "サンドボックスを無効化",
   "prompt.action.sandbox.enabled":
@@ -284,11 +283,6 @@ export const dict = {
   "error.promotionLimit.description":
     "無料でサインアップして、500以上のモデルを探索しましょう。2分で完了、クレジットカード不要。または後でお戻りください。",
   "error.promotionLimit.action": "サインアップ",
-  "error.providerAuth.title": "{{provider}} からログアウトしました",
-  "error.providerAuth.description": "{{provider}} に再接続してから、メッセージを再送信してください。",
-  "error.providerAuth.chatgpt.title": "OpenAI からログアウトしました",
-  "error.providerAuth.chatgpt.description":
-    "Codex モデルを引き続き使用するには、ChatGPT に再度ログインしてから、メッセージを再送信してください。",
 
   "provider.failure.unauthorized": "認証情報が拒否されました (HTTP {{status}})。再度サインインしてください。",
   "provider.failure.unauthorizedNoStatus": "認証情報が拒否されました。再度サインインしてください。",
@@ -615,7 +609,6 @@ export const dict = {
   "session.delete.button": "セッションを削除",
   "session.untitled": "無題",
   "session.current": "現在のセッション",
-  "session.history.sources": "履歴のソース",
   "session.recent": "最近",
   "session.showHistory": "履歴を表示",
   "session.search.placeholder": "セッションを検索...",
@@ -627,11 +620,7 @@ export const dict = {
   "session.tabs.switcher.busy": "作業中",
   "session.tabs.switcher.scheduled": "予約済み",
   "session.tabs.pinHint": "Shift+クリックで固定または固定解除",
-  "session.tab.local": "ローカル",
-  "session.tab.cloud": "クラウド",
-  "session.tab.worktree": "ワークツリー",
   "session.cloud.repoOnly": "このリポジトリのみ",
-  "session.cloud.import": "クラウドからインポート",
   "feedback.button": "フィードバック & サポート",
   "feedback.dialog.message": "フィードバックをお聞かせいただくか、問題がある場合はお気軽にご相談ください。",
   "feedback.dialog.telegram": "Message us on Telegram — ",
@@ -731,7 +720,6 @@ export const dict = {
   "profile.usage.status.notInPlan": "プラン対象外",
   "profile.usage.status.exhausted": "使い切り",
   "profile.action.dashboard": "ダッシュボード",
-  "profile.action.topUp": "チャージ",
   "profile.pass.subscribe": "Kilo Passに登録してクレジットを追加し、ボーナスを獲得",
   "profile.pass.bonus": "ボーナス",
   "profile.pass.usage": "今月の使用量",
@@ -1239,8 +1227,6 @@ export const dict = {
   "settings.context.memory.storage.path": "{{path}}",
   "settings.context.memory.storage.enable": "Enable memory to create project memory files.",
   "settings.context.memory.inspect": "検査",
-  "chat.memory.project.disabled": "プロジェクトメモリが無効です",
-  "chat.memory.project.empty": "This project doesn't have any memory yet. It will start showing after you use Kilo.",
   "chat.memory.command.failed": "メモリコマンドに失敗しました",
   "chat.memory.updated": "Memory updated",
   "chat.memory.rebuild": "Memory index rebuilt",
