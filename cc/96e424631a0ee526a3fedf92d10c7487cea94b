@@ -1,0 +1,98 @@
+packages/kilo-vscode/tests/unit/native-tab-title.test.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 9-11,46
+packages/kilo-vscode/tests/unit/session-model-store.test.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 217,222-236,244,256
+packages/kilo-vscode/webview-ui/src/context/session.tsx
+  s_e38b5fb7a8514e::t_92285ceb52307b 591
+packages/kilo-vscode/tests/unit/mcp-auth-service.test.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 340-346
+packages/kilo-vscode/tests/fixtures/pr-comments-render.tsx
+  s_e38b5fb7a8514e::t_92285ceb52307b 627,1344,1358,1376,1485-1486,1488,1503
+packages/kilo-vscode/package.json
+  s_e38b5fb7a8514e::t_92285ceb52307b 5
+packages/kilo-vscode/tests/unit/autocomplete-models-sync.test.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 5-8,10-17,20-23,26-29
+packages/kilo-vscode/tests/unit/open-config.test.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 193
+packages/kilo-vscode/tests/unit/provider-visibility.test.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 117,122
+packages/kilo-vscode/tests/unit/diff-viewer-provider.test.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 443-451
+packages/kilo-vscode/tests/unit/agent-project-prepare.test.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 5,16,50-58
+packages/kilo-vscode/tests/unit/kilo-provider-indexing-refresh.test.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 199,239,517,543-549,554-557
+packages/kilo-vscode/tests/unit/roo-migration-ui.fixture.tsx
+  s_e38b5fb7a8514e::t_92285ceb52307b 60,105-110,119,235
+packages/kilo-vscode/tests/unit/speech-to-text-prewarm.test.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 75,77,83
+packages/kilo-vscode/webview-ui/src/context/session-model-store.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 1-2,113-116,121-127,129,132,136
+packages/kilo-vscode/tests/unit/agent-project-messages.test.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 3,41
+packages/kilo-vscode/tests/unit/kilo-ui-contract.test.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 361-363,369-371
+packages/kilo-vscode/tests/unit/model-selector-lifecycle.test.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 45,125-127
+packages/kilo-vscode/tests/unit/kilo-provider-memory-events.test.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 74-75,78,125-126,129,162-163
+bun.lock
+  s_e38b5fb7a8514e::t_92285ceb52307b 459
+.changeset/klepa-model-refresh.md
+  s_e38b5fb7a8514e::t_92285ceb52307b 1-5
+packages/kilo-vscode/tests/fixtures/diff-comment-form.tsx
+  s_e38b5fb7a8514e::t_92285ceb52307b 90
+packages/kilo-vscode/tests/helpers/project-temp-root.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 1-18
+packages/kilo-vscode/tests/unit/kilo-provider-catalog.test.ts
+  s_e38b5fb7a8514e::t_92285ceb52307b 1,9,13-16,20-21,29,39,42-44,78-79,81-88,99,101-106,110,119,121-122,128,130,134,145,147-148,156,189,192,195,201,215,217-218,230,243-246,257-265,267,269-273,275-282,286,288,291-295,298-300,302-303,307-308,310,316-317
+packages/kilo-vscode/tests/fixtures/session-provider-activity.tsx
+  s_e38b5fb7a8514e::t_92285ceb52307b 549-575
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.71",
+  "base_commit_sha": "cc96e424631a0ee526a3fedf92d10c7487cea94b",
+  "prompts": {},
+  "sessions": {
+    "s_e38b5fb7a8514e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2884b-90ed-7b62-a677-3c6e8380e659",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "azhaliazouski <azhaliazouski@marfa-tech.com>",
+      "usage": [
+        {
+          "model": "gpt-6.3-astra",
+          "input_tokens": 61407,
+          "output_tokens": 15017,
+          "cache_read_tokens": 8698016,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 0,
+          "assistant_messages": 54,
+          "turns": 1,
+          "ai_wall_ms": 422600,
+          "first_ts": "2026-12-18T11:11:47.390Z",
+          "last_ts": "2026-12-18T11:29:06.438Z",
+          "session_total_output_tokens": 148600
+        }
+      ],
+      "tools": [
+        {
+          "tool": "exec",
+          "model": "gpt-6.3-astra",
+          "calls": 53,
+          "result_chars": 137038,
+          "result_input_tokens": 58180,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 14754
+        }
+      ],
+      "accepted_lines": 288,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "6bb35f1b-13de-4f29-82d6-96fc6b3ae5f8"
+}
