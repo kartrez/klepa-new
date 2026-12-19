@@ -1,5 +1,5 @@
 import { release } from "node:os"
-import { Client } from "./client.js"
+import { Client, type PostHogPolicy, type Scope } from "./client.js"
 import { Identity } from "./identity.js"
 import { TelemetryEvent } from "./events.js"
 
@@ -101,6 +101,12 @@ export interface MarketplaceItemProperties extends Record<string, unknown> {
 }
 
 export namespace Telemetry {
+  export const neutral: Scope = {
+    distinctId: null,
+    organization: null,
+    current: () => true,
+    check: async () => true,
+  }
   let initialized = false
   let startTime = 0
   let host: boolean | undefined
@@ -123,7 +129,12 @@ export namespace Telemetry {
     return "cli"
   }
 
-  export async function init(options: { dataPath: string; version: string; enabled: boolean }): Promise<void> {
+  export async function init(options: {
+    dataPath: string
+    version: string
+    enabled: boolean
+    posthog?: PostHogPolicy
+  }): Promise<void> {
     if (initialized) return
 
     Identity.setDataPath(options.dataPath)
@@ -187,16 +198,18 @@ export namespace Telemetry {
     return Client.isEnabled()
   }
 
+  export const consent = Client.consent
+
   export function setAuthToken(token: string | null): void {
     Identity.setAuthToken(token)
   }
 
-  export async function updateIdentity(token: string | null, accountId?: string): Promise<void> {
+  export async function updateIdentity(token: string | null, accountId?: string, _scope?: Scope | null): Promise<void> {
     await Identity.updateFromKiloAuth(token, accountId)
   }
 
-  export function track(event: TelemetryEvent, properties?: Record<string, unknown>) {
-    Client.capture(event, {
+  export function track(event: TelemetryEvent | string, properties?: Record<string, unknown>, _scope?: Scope | null): boolean {
+    return Client.capture(event, {
       os_name: props.os_name,
       os_arch: props.os_arch,
       ...(props.vscodeVersion && { vscodeVersion: props.vscodeVersion }),
@@ -205,24 +218,28 @@ export namespace Telemetry {
   }
 
   // CLI Lifecycle
-  export function trackCliStart() {
-    track(TelemetryEvent.CLI_START)
+  export function trackCliStart(scope?: Scope) {
+    track(TelemetryEvent.CLI_START, undefined, scope)
   }
 
   export function flushInBackground() {
     Client.flushInBackground()
   }
 
-  export function trackCliExit(exitCode?: number) {
-    track(TelemetryEvent.CLI_EXIT, {
-      durationMs: Math.max(0, Date.now() - startTime),
-      exitCode,
-    })
+  export function trackCliExit(exitCode?: number, scope?: Scope) {
+    track(
+      TelemetryEvent.CLI_EXIT,
+      {
+        durationMs: Math.max(0, Date.now() - startTime),
+        exitCode,
+      },
+      scope,
+    )
   }
 
   // Sessions
-  export function trackSessionStart(sessionId: string, model?: string, provider?: string) {
-    track(TelemetryEvent.SESSION_START, { sessionId, model, provider })
+  export function trackSessionStart(sessionId: string, scope: Scope | null, model?: string, provider?: string) {
+    track(TelemetryEvent.SESSION_START, { sessionId, model, provider }, scope)
   }
 
   export function trackSessionEnd(
@@ -233,148 +250,159 @@ export namespace Telemetry {
       outputTokens?: number
       duration?: number
     },
+    scope: Scope | null,
   ) {
-    track(TelemetryEvent.SESSION_END, { sessionId, ...stats })
+    track(TelemetryEvent.SESSION_END, { sessionId, ...stats }, scope)
   }
 
-  export function trackSessionMessage(sessionId: string, source: "user" | "assistant") {
-    track(TelemetryEvent.SESSION_MESSAGE, { sessionId, source })
+  export function trackSessionMessage(sessionId: string, source: "user" | "assistant", scope: Scope | null) {
+    track(TelemetryEvent.SESSION_MESSAGE, { sessionId, source }, scope)
   }
 
   // LLM
-  export function trackLlmCompletion(properties: {
-    taskId?: string
-    mode?: "review"
-    feature?: "code_reviews"
-    command?: ReviewCommand
-    tool?: "suggest"
-    apiProvider: string
-    modelId: string
-    inputTokens?: number
-    outputTokens?: number
-    cacheReadTokens?: number
-    cacheWriteTokens?: number
-    cost?: number
-    completionTime?: number
-    duration?: number
-  }) {
-    track(TelemetryEvent.LLM_COMPLETION, properties)
+  export function trackLlmCompletion(
+    properties: {
+      taskId?: string
+      mode?: "review"
+      feature?: "code_reviews"
+      command?: ReviewCommand
+      tool?: "suggest"
+      apiProvider: string
+      modelId: string
+      inputTokens?: number
+      outputTokens?: number
+      cacheReadTokens?: number
+      cacheWriteTokens?: number
+      cost?: number
+      completionTime?: number
+      duration?: number
+    },
+    scope: Scope | null,
+  ) {
+    track(TelemetryEvent.LLM_COMPLETION, properties, scope)
   }
 
   // Features
-  export function trackCommandUsed(command: string) {
-    track(TelemetryEvent.COMMAND_USED, { command })
+  export function trackCommandUsed(command: string, scope: Scope | null) {
+    track(TelemetryEvent.COMMAND_USED, { command }, scope)
   }
 
-  export function trackToolUsed(tool: string, sessionId?: string) {
-    track(TelemetryEvent.TOOL_USED, { tool, sessionId })
+  export function trackToolUsed(tool: string, sessionId: string, scope: Scope | null) {
+    track(TelemetryEvent.TOOL_USED, { tool, sessionId }, scope ?? null)
   }
 
-  export function trackAgentUsed(agent: string, sessionId?: string) {
-    track(TelemetryEvent.AGENT_USED, { agent, sessionId })
+  export function trackAgentUsed(agent: string, scope: Scope | null, sessionId?: string) {
+    track(TelemetryEvent.AGENT_USED, { agent, sessionId }, scope)
   }
 
   export function trackPlanFollowup(
     sessionId: string,
     choice: "new_session" | "continue" | "keep_refining" | "custom" | "dismissed",
+    scope: Scope | null,
   ) {
-    track(TelemetryEvent.PLAN_FOLLOWUP, { sessionId, choice })
+    track(TelemetryEvent.PLAN_FOLLOWUP, { sessionId, choice }, scope)
   }
 
-  export function trackSuggestionAccepted(properties: {
-    sessionId: string
-    requestId: string
-    index: number
-    tool: "suggest"
-    command: ReviewCommand
-    actionCount?: number
-  }) {
-    track(TelemetryEvent.SUGGESTION_ACCEPTED, properties)
+  export function trackSuggestionAccepted(
+    properties: {
+      sessionId: string
+      requestId: string
+      index: number
+      tool: "suggest"
+      command: ReviewCommand
+      actionCount?: number
+    },
+    scope: Scope | null,
+  ) {
+    track(TelemetryEvent.SUGGESTION_ACCEPTED, properties, scope)
   }
 
-  export function trackSuggestionShown(properties: {
-    sessionId: string
-    requestId: string
-    index: number
-    tool: "suggest"
-    command: ReviewCommand
-    actionCount?: number
-  }) {
-    track(TelemetryEvent.SUGGESTION_SHOWN, properties)
+  export function trackSuggestionShown(
+    properties: {
+      sessionId: string
+      requestId: string
+      index: number
+      tool: "suggest"
+      command: ReviewCommand
+      actionCount?: number
+    },
+    scope: Scope | null,
+  ) {
+    track(TelemetryEvent.SUGGESTION_SHOWN, properties, scope)
   }
 
-  export function trackIndexingStarted(properties: IndexingTelemetryProperties) {
-    track(TelemetryEvent.INDEXING_STARTED, properties)
+  export function trackIndexingStarted(properties: IndexingTelemetryProperties, scope: Scope) {
+    track(TelemetryEvent.INDEXING_STARTED, properties, scope ?? null)
   }
 
-  export function trackIndexingCompleted(properties: IndexingCompletedTelemetryProperties) {
-    track(TelemetryEvent.INDEXING_COMPLETED, properties)
+  export function trackIndexingCompleted(properties: IndexingCompletedTelemetryProperties, scope: Scope) {
+    track(TelemetryEvent.INDEXING_COMPLETED, properties, scope ?? null)
   }
 
-  export function trackIndexingFileCount(properties: IndexingFileCountTelemetryProperties) {
-    track(TelemetryEvent.INDEXING_FILE_COUNT, properties)
+  export function trackIndexingFileCount(properties: IndexingFileCountTelemetryProperties, scope: Scope) {
+    track(TelemetryEvent.INDEXING_FILE_COUNT, properties, scope ?? null)
   }
 
-  export function trackIndexingBatchRetry(properties: IndexingRetryTelemetryProperties) {
-    track(TelemetryEvent.INDEXING_BATCH_RETRY, properties)
+  export function trackIndexingBatchRetry(properties: IndexingRetryTelemetryProperties, scope: Scope) {
+    track(TelemetryEvent.INDEXING_BATCH_RETRY, properties, scope ?? null)
   }
 
-  export function trackIndexingError(properties: IndexingErrorTelemetryProperties) {
-    track(TelemetryEvent.INDEXING_ERROR, properties)
+  export function trackIndexingError(properties: IndexingErrorTelemetryProperties, scope: Scope) {
+    track(TelemetryEvent.INDEXING_ERROR, properties, scope ?? null)
   }
 
   // Share
-  export function trackShareCreated(sessionId: string) {
-    track(TelemetryEvent.SHARE_CREATED, { sessionId })
+  export function trackShareCreated(sessionId: string, scope: Scope | null) {
+    track(TelemetryEvent.SHARE_CREATED, { sessionId }, scope)
   }
 
-  export function trackShareDeleted(sessionId: string) {
-    track(TelemetryEvent.SHARE_DELETED, { sessionId })
+  export function trackShareDeleted(sessionId: string, scope: Scope | null) {
+    track(TelemetryEvent.SHARE_DELETED, { sessionId }, scope)
   }
 
   // MCP
-  export function trackMcpServerConnected(server: string) {
-    track(TelemetryEvent.MCP_SERVER_CONNECTED, { server })
+  export function trackMcpServerConnected(server: string, scope: Scope | null) {
+    track(TelemetryEvent.MCP_SERVER_CONNECTED, { server }, scope)
   }
 
-  export function trackMcpServerError(server: string, error?: string) {
-    track(TelemetryEvent.MCP_SERVER_ERROR, { server, error })
+  export function trackMcpServerError(server: string, scope: Scope | null, error?: string) {
+    track(TelemetryEvent.MCP_SERVER_ERROR, { server, error }, scope)
   }
 
-  export function trackMcpAuthStarted(properties: McpAuthStartedProperties) {
-    track(TelemetryEvent.MCP_AUTH_STARTED, properties)
+  export function trackMcpAuthStarted(properties: McpAuthStartedProperties, scope: Scope) {
+    track(TelemetryEvent.MCP_AUTH_STARTED, properties, scope ?? null)
   }
 
-  export function trackMcpAuthCompleted(properties: McpAuthCompletedProperties) {
-    track(TelemetryEvent.MCP_AUTH_COMPLETED, properties)
+  export function trackMcpAuthCompleted(properties: McpAuthCompletedProperties, scope: Scope) {
+    track(TelemetryEvent.MCP_AUTH_COMPLETED, properties, scope ?? null)
   }
 
   // Marketplace
   export function trackMarketplaceItemInstalled(properties: MarketplaceItemProperties) {
-    track(TelemetryEvent.MARKETPLACE_ITEM_INSTALLED, properties)
+    track(TelemetryEvent.MARKETPLACE_ITEM_INSTALLED, properties, neutral)
   }
 
   export function trackMarketplaceItemRemoved(properties: MarketplaceItemProperties) {
-    track(TelemetryEvent.MARKETPLACE_ITEM_REMOVED, properties)
+    track(TelemetryEvent.MARKETPLACE_ITEM_REMOVED, properties, neutral)
   }
 
   // Remote
   export function trackRemoteConnectionOpened() {
-    track(TelemetryEvent.REMOTE_CONNECTION_OPENED)
+    track(TelemetryEvent.REMOTE_CONNECTION_OPENED, undefined, neutral)
   }
 
   // Auth
-  export function trackAuthSuccess(provider: string) {
-    track(TelemetryEvent.AUTH_SUCCESS, { provider })
+  export function trackAuthSuccess(provider: string, scope: Scope | null) {
+    track(TelemetryEvent.AUTH_SUCCESS, { provider }, scope)
   }
 
-  export function trackAuthLogout(provider: string) {
-    track(TelemetryEvent.AUTH_LOGOUT, { provider })
+  export function trackAuthLogout(provider: string, scope: Scope | null) {
+    track(TelemetryEvent.AUTH_LOGOUT, { provider }, scope)
   }
 
   // Errors
-  export function trackError(error: string, context?: string) {
-    track(TelemetryEvent.ERROR, { error, context })
+  export function trackError(error: string, scope: Scope | null, context?: string) {
+    track(TelemetryEvent.ERROR, { error, context }, scope)
   }
 
   // Feedback
@@ -389,8 +417,8 @@ export namespace Telemetry {
     parentMessageID?: string
   }
 
-  export function trackFeedback(feedbackProps: FeedbackProperties) {
-    track(TelemetryEvent.FEEDBACK_SUBMITTED, feedbackProps)
+  export function trackFeedback(feedbackProps: FeedbackProperties, scope: Scope | null = null) {
+    return track(TelemetryEvent.FEEDBACK_SUBMITTED, feedbackProps, scope)
   }
 
   export async function shutdown(timeoutMs?: number): Promise<void> {

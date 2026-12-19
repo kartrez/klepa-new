@@ -49,6 +49,10 @@ export namespace Identity {
   }
 
   export function getDistinctId(): string {
+    return getAnonymousId()
+  }
+
+  export function getAnonymousId(): string {
     return machineId || "unknown"
   }
 

@@ -50,8 +50,8 @@ if (process.env.TEST_RUNTIME_ENABLED) Telemetry.setEnabled(true)
 if (process.env.TEST_LOGIN) Telemetry.trackCliStart()
 await Telemetry.updateIdentity("test-token", process.env.TEST_ORG)
 if (process.env.TEST_LOGIN) {
-  Telemetry.trackAuthSuccess("klepa")
-  Telemetry.trackCliExit(0)
+  Telemetry.trackAuthSuccess("klepa", Telemetry.neutral)
+  Telemetry.trackCliExit(0, Telemetry.neutral)
 } else {
   Telemetry.trackCliStart()
 }

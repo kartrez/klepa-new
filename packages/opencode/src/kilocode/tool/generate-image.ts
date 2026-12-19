@@ -56,6 +56,19 @@ export function parseImageResponse(body: string): { format: ImageFormat; base64:
   return { format, base64: m[2] }
 }
 
+/** Runs the write approval, then checks for a Stop that arrived while the user was deciding. */
+export const writeAfterApproval = <AskError, AskContext, WriteError, WriteContext>(input: {
+  ask: Effect.Effect<void, AskError, AskContext>
+  abort: AbortSignal
+  write: Effect.Effect<void, WriteError, WriteContext>
+}) =>
+  Effect.gen(function* () {
+    yield* input.ask
+    if (input.abort.aborted) return false
+    yield* input.write
+    return true
+  })
+
 export function ensureExtension(relPath: string, format: ImageFormat): string {
   const ext = format === "jpeg" ? "jpg" : format
   const match = relPath.match(/\.([a-z]+)$/i)
@@ -199,9 +212,10 @@ export const GenerateImageTool = Tool.define(
           }
 
           const status = response.status
+          const text = yield* response.text
+
           if (status < 200 || status >= 300) {
-            const errText = yield* response.text
-            log.warn("image generation failed", { status, errText: errText.slice(0, 200) })
+            log.warn("image generation failed", { status, errText: text.slice(0, 200) })
             return {
               title: "Image generation failed",
               output: `Image generation request failed (HTTP ${status}).`,
@@ -209,7 +223,6 @@ export const GenerateImageTool = Tool.define(
             }
           }
 
-          const text = yield* response.text
           const parsed = parseImageResponse(text)
           if (!parsed) {
             return {
@@ -220,17 +233,27 @@ export const GenerateImageTool = Tool.define(
           }
 
           const finalPath = ensureExtension(params.path, parsed.format)
+          const cancelled = () => ({
+            title: "Image generation cancelled",
+            output: "The image generation was cancelled before the file was written.",
+            metadata: { error: "aborted" } as Meta,
+          })
+          if (ctx.abort.aborted) return cancelled()
           const absPath = path.isAbsolute(finalPath) ? finalPath : path.join(instance.directory, finalPath)
           yield* assertExternalDirectoryEffect(ctx, absPath)
-          yield* ctx.ask({
-            permission: "write",
-            patterns: [path.relative(instance.worktree, absPath)],
-            always: ["*"],
-            metadata: { filepath: absPath },
+          if (ctx.abort.aborted) return cancelled()
+          const written = yield* writeAfterApproval({
+            ask: ctx.ask({
+              permission: "write",
+              patterns: [path.relative(instance.worktree, absPath)],
+              always: ["*"],
+              metadata: { filepath: absPath },
+            }),
+            abort: ctx.abort,
+            // Decode only after the final abort check has passed.
+            write: Effect.suspend(() => fs.writeWithDirs(absPath, Buffer.from(parsed.base64, "base64"))),
           })
-
-          const buf = Buffer.from(parsed.base64, "base64")
-          yield* fs.writeWithDirs(absPath, buf)
+          if (!written) return cancelled()
 
           return {
             title: path.relative(instance.worktree, absPath),

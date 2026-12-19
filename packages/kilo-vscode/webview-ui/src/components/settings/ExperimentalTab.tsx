@@ -118,7 +118,14 @@ const ExperimentalTab: Component = () => {
         >
           <Switch
             checked={settings().agentManagerSplash === true}
-            onChange={(checked) => applySetting("agentManagerSplash", checked, "experimental.agentManagerSplash")}
+            onChange={(checked) =>
+              applySetting(
+                "agentManagerSplash",
+                checked,
+                "experimental.agentManagerSplash",
+                language.t("settings.experimental.agentManagerSplash.title"),
+              )
+            }
             hideLabel
           >
             {language.t("settings.experimental.agentManagerSplash.title")}
@@ -132,7 +139,12 @@ const ExperimentalTab: Component = () => {
           <Switch
             checked={settings().conversationPromptHistory === true}
             onChange={(checked) =>
-              applySetting("conversationPromptHistory", checked, "experimental.conversationPromptHistory")
+              applySetting(
+                "conversationPromptHistory",
+                checked,
+                "experimental.conversationPromptHistory",
+                language.t("settings.experimental.conversationPromptHistory.title"),
+              )
             }
             hideLabel
           >

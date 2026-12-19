@@ -137,40 +137,49 @@ describe("Telemetry Option 1 client & sanitizer", () => {
     await Telemetry.init({ dataPath: "", version: "0.4.18", enabled: true })
 
     Telemetry.trackCliStart()
-    Telemetry.trackSessionStart("sess-1", "gpt-5", "klepa")
-    Telemetry.trackLlmCompletion({
-      apiProvider: "klepa",
-      modelId: "gpt-5",
-      inputTokens: 120,
-      outputTokens: 30,
-      cacheReadTokens: 10,
-      cost: 0.012,
-      completionTime: 450,
-    })
-    Telemetry.trackToolUsed("read_file", "sess-1")
-    Telemetry.trackPlanFollowup("sess-1", "continue")
-    Telemetry.trackFeedback({ providerID: "klepa", modelID: "gpt-5", rating: "up", messageID: "msg-1" })
-    Telemetry.trackMcpAuthCompleted({
-      schemaVersion: 1,
-      attemptId: "att-1",
-      external: false,
-      outcome: "denied",
-      phase: "authorization",
-      oauthOutcome: "failure",
-      connectionOutcome: "failed",
-      errorCode: "access_denied",
-      redirect: true,
-      durationMs: 250,
-      attribution: "unknown",
-    })
-    Telemetry.trackError("network_timeout", "auth")
+    Telemetry.trackSessionStart("sess-1", Telemetry.neutral, "gpt-5", "klepa")
+    Telemetry.trackLlmCompletion(
+      {
+        apiProvider: "klepa",
+        modelId: "gpt-5",
+        inputTokens: 120,
+        outputTokens: 30,
+        cacheReadTokens: 10,
+        cost: 0.012,
+        completionTime: 450,
+      },
+      Telemetry.neutral,
+    )
+    Telemetry.trackToolUsed("read_file", "sess-1", Telemetry.neutral)
+    Telemetry.trackPlanFollowup("sess-1", "continue", Telemetry.neutral)
+    Telemetry.trackFeedback(
+      { providerID: "klepa", modelID: "gpt-5", rating: "up", messageID: "msg-1" },
+      Telemetry.neutral,
+    )
+    Telemetry.trackMcpAuthCompleted(
+      {
+        schemaVersion: 1,
+        attemptId: "att-1",
+        external: false,
+        outcome: "denied",
+        phase: "authorization",
+        oauthOutcome: "failure",
+        connectionOutcome: "failed",
+        errorCode: "access_denied",
+        redirect: true,
+        durationMs: 250,
+        attribution: "unknown",
+      },
+      Telemetry.neutral,
+    )
+    Telemetry.trackError("network_timeout", Telemetry.neutral, "auth")
     Telemetry.trackCliExit(0)
 
     // Unmapped / disabled features must be silently dropped
-    Telemetry.trackIndexingStarted({ source: "scan", provider: "kilo", vectorStore: "lancedb" })
+    Telemetry.trackIndexingStarted({ source: "scan", provider: "kilo", vectorStore: "lancedb" }, Telemetry.neutral)
     Telemetry.trackMarketplaceItemInstalled({ itemId: "x", itemType: "mcp", target: "global", catalog: "public" })
     Telemetry.trackRemoteConnectionOpened()
-    Telemetry.trackShareCreated("sess-1")
+    Telemetry.trackShareCreated("sess-1", Telemetry.neutral)
     // Feedback without valid rating must be dropped
     Telemetry.track("Feedback Submitted" as TelemetryEvent, { rating: "invalid" })
     // Arbitrary unknown event must be dropped
@@ -334,15 +343,33 @@ describe("Telemetry Option 1 client & sanitizer", () => {
   })
 
   test("includes host OS properties on Client.capture", () => {
-    const capture = spyOn(Client, "capture").mockImplementation(() => {})
+    const capture = spyOn(Client, "capture").mockReturnValue(true)
+
     try {
       Telemetry.track(TelemetryEvent.CLI_START)
+
       expect(capture).toHaveBeenCalledWith(
         TelemetryEvent.CLI_START,
         expect.objectContaining({
           os_name: platform(),
           os_arch: arch(),
         }),
+      )
+    } finally {
+      capture.mockRestore()
+    }
+  })
+
+  test("suggestion helper and trackToolUsed pass through to Client.capture", () => {
+    expect(typeof Telemetry.trackSuggestionShown).toBe("function")
+    expect(typeof Telemetry.trackSuggestionAccepted).toBe("function")
+
+    const capture = spyOn(Client, "capture").mockReturnValue(true)
+    try {
+      Telemetry.trackToolUsed("chart", "session-123", Telemetry.neutral)
+      expect(capture).toHaveBeenCalledWith(
+        TelemetryEvent.TOOL_USED,
+        expect.objectContaining({ tool: "chart", sessionId: "session-123" }),
       )
     } finally {
       capture.mockRestore()

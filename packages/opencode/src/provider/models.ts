@@ -11,6 +11,7 @@ import {
   GPT_CHAT_BY_ENV_KEY,
   GPT_CHAT_BY_PROVIDER_ID,
 } from "@/kilocode/provider/gpt-chat-by"
+import * as UtsGateway from "@/kilocode/provider/uts-gateway"
 
 export const Model = Core.Model
 export type Model = Core.Model
@@ -19,7 +20,15 @@ export type Provider = Core.Provider
 export const CatalogModelStatus = Core.CatalogModelStatus
 export type CatalogModelStatus = Core.CatalogModelStatus
 
+export type Member =
+  | { status: "personal" }
+  | { status: "unavailable"; message?: string }
+  | { status: "member"; scope: string; stamp: string; models: Provider["models"] }
+  | UtsGateway.ManagedCatalog
+
 export interface Interface extends Core.Interface {
+  readonly get: (scoped?: Member) => ReturnType<Core.Interface["get"]>
+  readonly member: () => Effect.Effect<Member> // kilocode_change
   readonly getFailure: ModelCache.Interface["getFailure"]
 }
 
@@ -32,7 +41,11 @@ export const layer: Layer.Layer<Service, never, Core.Service | Config.Service | 
     const config = yield* Config.Service
     const cache = yield* ModelCache.Service
 
-    const get = Effect.fn("ModelsDev.get")(function* () {
+    const member = Effect.fn("ModelsDev.member")(function* (): Effect.fn.Return<Member> {
+      return { status: "personal" }
+    })
+
+    const get = Effect.fn("ModelsDev.get")(function* (_known?: Member) {
       const cfg = yield* config.get()
       const opts = cfg.provider?.[GPT_CHAT_BY_PROVIDER_ID]?.options
       const api = opts?.baseURL ?? GPT_CHAT_BY_API_BASE
@@ -53,7 +66,7 @@ export const layer: Layer.Layer<Service, never, Core.Service | Config.Service | 
       return providers
     })
 
-    return Service.of({ get, refresh: core.refresh, getFailure: cache.getFailure })
+    return Service.of({ get, member, refresh: core.refresh, getFailure: cache.getFailure })
   }),
 )
 

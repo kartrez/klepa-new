@@ -9,6 +9,7 @@ import type {
   ConnectionState,
   ServerInfo,
   ProfileData,
+  ProfileStatusMessage,
   ProviderUsageData,
   DeviceAuthState,
   ExtensionMessage,
@@ -25,6 +26,7 @@ interface ServerContextValue {
   errorDetails: Accessor<string | undefined>
   isConnected: Accessor<boolean>
   profileData: Accessor<ProfileData | null>
+  profileStatus: Accessor<ProfileStatusMessage["status"] | undefined>
   providerUsage: Accessor<ProviderUsageData | undefined>
   providerUsageLoading: Accessor<boolean>
   providerUsageError: Accessor<string | undefined>
@@ -38,6 +40,12 @@ interface ServerContextValue {
   balanceBusy: Accessor<boolean>
   refreshBalance: () => void
   logout: () => void
+  /** The CLI verified no prior account; the view must ask the user to approve the account it shows. */
+  reconnectConfirm: Accessor<
+    { attemptID: string; account?: { email: string; name?: string }; displayName?: string; error?: string } | undefined
+  >
+  startReconnect: () => void
+  confirmReconnect: (attemptID: string) => void
   startLogin: () => void
   goToLogin: () => void
   vscodeLanguage: Accessor<string | undefined>
@@ -49,6 +57,24 @@ interface ServerContextValue {
 export const ServerContext = createContext<ServerContextValue>()
 
 const initialDeviceAuth: DeviceAuthState = { status: "idle" }
+const LOGIN_EVENT = "kilo:login"
+
+/**
+ * Intercept `goToLogin()` calls in webviews that do not render ProfileView
+ * (such as Agent Manager), preventing an invisible device-auth flow and
+ * delegating sign-in to the Profile panel instead.
+ */
+export function interceptLogin(
+  handler: () => void,
+  target: Pick<Window, "addEventListener" | "removeEventListener"> = window,
+): () => void {
+  const listener = (event: Event) => {
+    event.preventDefault()
+    handler()
+  }
+  target.addEventListener(LOGIN_EVENT, listener)
+  return () => target.removeEventListener(LOGIN_EVENT, listener)
+}
 
 type ServerSignals = {
   setServerInfo: (value: ServerInfo | undefined) => void
@@ -216,6 +242,7 @@ export const ServerProvider: ParentComponent = (props) => {
   const [errorMessage, setErrorMessage] = createSignal<string | undefined>()
   const [errorDetails, setErrorDetails] = createSignal<string | undefined>()
   const [profileData, setProfileData] = createSignal<ProfileData | null>(null)
+  const [profileStatus, setProfileStatus] = createSignal<ProfileStatusMessage["status"]>()
   const [providerUsage, setProviderUsage] = createSignal<ProviderUsageData>()
   const [providerUsageLoading, setProviderUsageLoading] = createSignal(false)
   const [providerUsageError, setProviderUsageError] = createSignal<string>()
@@ -225,11 +252,38 @@ export const ServerProvider: ParentComponent = (props) => {
   const [gptAuthed, setGptAuthed] = createSignal(false)
   const [balance, setBalance] = createSignal<string | null | undefined>(undefined)
   const [balanceBusy, setBalanceBusy] = createSignal(false)
+  const [reconnectConfirm, setReconnectConfirm] = createSignal<
+    { attemptID: string; account?: { email: string; name?: string }; displayName?: string; error?: string } | undefined
+  >()
   const [vscodeLanguage, setVscodeLanguage] = createSignal<string | undefined>()
   const [languageOverride, setLanguageOverride] = createSignal<string | undefined>()
   const [workspaceDirectory, setWorkspaceDirectory] = createSignal<string>("")
   const [gitInstalled, setGitInstalled] = createSignal<boolean>(false)
 
+  // Every device-auth transition takes the next flow number. The success reset timer captures its own, so a
+  // timer (or any late answer) from an earlier flow can never reset a newer flow's card.
+  let deviceFlow = 0
+  let successTimer: ReturnType<typeof setTimeout> | undefined
+  /** The flow that opened the reconnect preflight card: a lost connection settles only that card. */
+  let preflight: number | undefined
+  const nextFlow = () => {
+    deviceFlow++
+    if (successTimer !== undefined) clearTimeout(successTimer)
+    successTimer = undefined
+    return deviceFlow
+  }
+  /**
+   * A new connection means a replaced CLI client: a preflight that never named an attempt cannot outlive it.
+   * Only the flow that opened that card settles it, never a newer card.
+   */
+  const settleLostPreflight = (state: ConnectionState) => {
+    if (state === "connected" || preflight === undefined || deviceFlow !== preflight) return
+    if (deviceAuth().status === "initiating") {
+      nextFlow()
+      setDeviceAuth(initialDeviceAuth)
+    }
+    preflight = undefined
+  }
   const gitSub = vscode.onMessage((m: ExtensionMessage) => {
     if (m.type === "gitStatus") setGitInstalled(m.repo)
   })
@@ -259,6 +313,16 @@ export const ServerProvider: ParentComponent = (props) => {
     setProviderUsageLoading(false)
   }
 
+  // A profile read (or its absence) clears the status; a status keeps the shown profile.
+  const profile = (message: ExtensionMessage) => {
+    if (message.type === "profileData") {
+      console.log("[Kilo New] Profile data:", message.data ? "received" : "null")
+      setProfileData(message.data)
+      setProfileStatus(undefined)
+    }
+    if (message.type === "profileStatus") setProfileStatus(message.status)
+  }
+
   onMount(() => {
     const signals: ServerSignals = {
       setServerInfo,
@@ -280,10 +344,13 @@ export const ServerProvider: ParentComponent = (props) => {
 
     const unsubscribe = vscode.onMessage((message: ExtensionMessage) => {
       if (message.type === "workspaceDirectoryChanged") resetProviderUsageForDirectory()
+      if (message.type === "connectionState") settleLostPreflight(message.state)
+      profile(message)
       handleServerMessage(message, signals)
     })
 
     onCleanup(() => {
+      clearTimeout(successTimer)
       gitSub()
       fontSub()
       usageSub()
@@ -301,6 +368,8 @@ export const ServerProvider: ParentComponent = (props) => {
     if (status === "initiating" || status === "pending") {
       return
     }
+    preflight = undefined
+    nextFlow()
     setDeviceAuth({ status: "initiating" })
     vscode.postMessage({ type: "login" })
   }
@@ -309,9 +378,10 @@ export const ServerProvider: ParentComponent = (props) => {
    * Route any "Sign In" action through the Profile view so the user always
    * sees the device-auth UI (URL, QR, code, timer, cancel). Entry points
    * outside the Profile page — e.g. the Kilo Gateway card in the Providers
-   * settings tab, or the provider picker — must call this helper instead of
-   * `startLogin()` directly. Otherwise the login flow runs silently and the
-   * user has no way to see the code or cancel if the browser is dismissed.
+   * settings tab, the provider picker, or chat auth errors — must call this
+   * helper instead of `startLogin()` directly. Webviews without an inline
+   * Profile view (such as Agent Manager) intercept `LOGIN_EVENT` via
+   * `interceptLogin()` to open the Profile panel and trigger login there.
    */
   const refreshBalance = () => {
     if (balanceBusy()) return
@@ -331,6 +401,24 @@ export const ServerProvider: ParentComponent = (props) => {
     logout()
   }
 
+  const startReconnect = () => {
+    const status = deviceAuth().status
+    if (status === "initiating" || status === "pending") return
+    // The card stays locally owned until the CLI names an attempt or a newer action replaces it.
+    preflight = nextFlow()
+    setReconnectConfirm(undefined)
+    setDeviceAuth({ status: "initiating", kind: "reconnect" })
+    vscode.postMessage({ type: "reconnectKilo" })
+  }
+
+  const confirmReconnect = (attemptID: string) => {
+    preflight = undefined
+    nextFlow()
+    setReconnectConfirm(undefined)
+    setDeviceAuth({ status: "initiating", kind: "reconnect", attemptID })
+    vscode.postMessage({ type: "confirmReconnect", attemptID })
+  }
+
   const requestProviderUsage = () => {
     setProviderUsageLoading(false)
   }
@@ -347,6 +435,7 @@ export const ServerProvider: ParentComponent = (props) => {
     errorDetails,
     isConnected: () => connectionState() === "connected",
     profileData,
+    profileStatus,
     providerUsage,
     providerUsageLoading,
     providerUsageError,
@@ -360,6 +449,9 @@ export const ServerProvider: ParentComponent = (props) => {
     balanceBusy,
     refreshBalance,
     logout,
+    reconnectConfirm,
+    startReconnect,
+    confirmReconnect,
     startLogin,
     goToLogin,
     vscodeLanguage,

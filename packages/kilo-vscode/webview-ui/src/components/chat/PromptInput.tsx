@@ -1,6 +1,6 @@
 /**
  * PromptInput component
- * Text input with send/abort buttons, ghost-text autocomplete, and @ file mention support
+ * Text input with send/abort buttons and @ file mention support
  */
 
 import {
@@ -76,7 +76,6 @@ import { cycleVariant } from "../../context/session-variant-store"
 import {
   fileName,
   dirName,
-  atEnd,
   insertSpacedText,
   isPromptBusy,
   isPathMention,
@@ -277,7 +276,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
   }
   const hasGit = () => server.gitInstalled()
   const modelKeys = createMemo(() => new Set(provider.models().map((model) => `${model.providerID}/${model.id}`)))
-  const mention = useFileMention(vscode, sid, hasGit, props.worktrees, modelKeys)
+  const mention = useFileMention(vscode, () => server.workspaceDirectory(), sid, hasGit, props.worktrees, modelKeys)
   // Picking the `@` model entry reuses the shared model selector: it is
   // mounted hidden and opened through its programmatic-open event. The mention
   // latch resets immediately because the selector owns its own open state, so
@@ -299,7 +298,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
     const result = insertPathMentions(ref.value, ref.selectionStart ?? ref.value.length, resolved)
     ref.value = result.text
     setText(result.text)
-    mention.addPaths(resolved, cwd)
+    mention.addPaths(resolved)
     ref.setSelectionRange(result.pos, result.pos)
     ref.focus()
     adjustHeight()
@@ -426,7 +425,24 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
   })
   const [contexts, setContexts] = createSignal<CodeContext[]>([])
   const [enhancing, setEnhancing] = createSignal(false)
-  const [autoApprove, setAutoApprove] = createSignal(false)
+  const [approval, setApproval] = createSignal<Extract<ExtensionMessage, { type: "autoApproveState" }>>()
+  const autoApprove = () => approval()?.active === true
+  const autoBlocked = () => !approval() || !!approval()?.blocked
+  const autoLabel = () => {
+    if (approval()?.blocked === "managed") return language.t("prompt.action.autoApprove.managed")
+    if (autoBlocked()) return language.t("prompt.action.autoApprove.unavailable")
+    return language.t(autoApprove() ? "prompt.action.autoApprove.disable" : "prompt.action.autoApprove.enable")
+  }
+  const autoHint = () => {
+    if (autoBlocked()) return autoLabel()
+    const hint = language.t(autoApprove() ? "prompt.action.autoApprove.enabled" : "prompt.action.autoApprove.disabled")
+    const base = `${hint} ${language.t("prompt.action.autoApprove.sandboxExcluded")}`
+    if (approval()?.unrestricted === false)
+      return `${base} ${language.t("prompt.action.autoApprove.unrestrictedBlocked")}`
+    return base
+  }
+  const toggleAuto = () =>
+    vscode.postMessage({ type: "toggleAutoApprove", sessionID: session.currentSessionID() ?? undefined })
   const [sandboxes, setSandboxes] = createSignal<Record<string, SandboxState>>({})
   const [sandboxDefault, setSandboxDefault] = createSignal<SandboxDefaultState>()
   const [sandboxRequests, setSandboxRequests] = createSignal<Record<string, string>>({})
@@ -846,8 +862,6 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
   // Stop only ends the main agent's turn. Say so while background agents run.
   const agents = useRunningAgents()
   const stopLabel = () => language.t(agents().length > 0 ? "prompt.action.stop.background" : "prompt.action.stop")
-  const isAtEnd = () =>
-    textareaRef ? atEnd(textareaRef.selectionStart, textareaRef.selectionEnd, textareaRef.value.length) : false
   const highlightMentions = () => {
     const paths = new Set(mention.mentionedPaths())
     for (const token of mention.mentionedSessions().keys()) paths.add(token)
@@ -958,9 +972,27 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
   )
 
   const unsubAutoApprove = vscode.onMessage((message) => {
-    if (message.type === "autoApproveState") {
-      setAutoApprove(message.active)
-    }
+    if (message.type !== "autoApproveState" || !server.isConnected()) return
+    if (message.sessionID !== (session.currentSessionID() ?? undefined)) return
+    setApproval(message)
+  })
+  const requestApproval = () => {
+    if (!server.isConnected() || document.hidden) return
+    vscode.postMessage({ type: "requestAutoApproveState", sessionID: session.currentSessionID() ?? undefined })
+  }
+  createEffect(
+    on([session.currentSessionID, server.isConnected], () => {
+      setApproval(undefined)
+      requestApproval()
+    }),
+  )
+  onMount(() => {
+    const timer = setInterval(requestApproval, 30_000)
+    document.addEventListener("visibilitychange", requestApproval)
+    onCleanup(() => {
+      clearInterval(timer)
+      document.removeEventListener("visibilitychange", requestApproval)
+    })
   })
 
   const restoreFailed = (failed: SendMessageFailedMessage) => {
@@ -1279,8 +1311,6 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
       mention.insertFilePickerResult(message.path, message.requestId)
     }
   })
-  vscode.postMessage({ type: "requestAutoApproveState" })
-
   onCleanup(() => {
     props.onEditReady?.(false)
     // Keep delayed host input in its draft even if the composer unmounts before acknowledgement.
@@ -1859,11 +1889,12 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
     list.push({
       key: "approve",
       icon: "shield",
-      label: language.t(autoApprove() ? "prompt.action.autoApprove.disable" : "prompt.action.autoApprove.enable"),
-      description: language.t("prompt.action.autoApprove.sandboxExcluded"),
+      label: autoLabel(),
+      description: autoBlocked() ? undefined : autoHint(),
+      disabled: autoBlocked(),
       tone: autoApprove() ? "success" : undefined,
       dot: autoApprove() ? "success" : undefined,
-      run: () => vscode.postMessage({ type: "toggleAutoApprove" }),
+      run: toggleAuto,
     })
     return list
   })
@@ -2094,7 +2125,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
         </div>
       </Show>
       <div class="prompt-input-wrapper">
-        <div class="prompt-input-ghost-wrapper">
+        <div class="prompt-input-overlay-wrapper">
           <Show when={keycaps()} keyed>
             {(caps) => <PromptHint before={caps.before} binding={caps.binding} after={caps.after} />}
           </Show>
@@ -2116,9 +2147,8 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
                           // A large expansion writes the textarea value directly
                           // and skips the input handler. Reset the enhance and
                           // history state a manual edit would reset, but leave
-                          // mention, slash, and ghost alone: restored paste
-                          // content is not new input, so it should not rerun
-                          // autocomplete or request a suggestion.
+                          // mention and slash alone: restored paste content is
+                          // not new input, so it should not reopen their popups.
                           preEnhanceText = null
                           preEnhancePastes = null
                           history.reset()
@@ -2176,13 +2206,9 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
               if (undo(e)) return
               handleKeyDown(e)
             }}
-            onKeyUp={(e) => {
-              if (speechUp(e)) return
-            }}
+            onKeyUp={speechUp}
             onPaste={handlePaste}
-            onCopy={(e) => {
-              paste.clipboard(e, textareaRef, setText)
-            }}
+            onCopy={(e) => paste.clipboard(e, textareaRef, setText)}
             onCut={(e) => {
               if (!paste.clipboard(e, textareaRef, setText, true)) return
               adjustHeight()
@@ -2249,23 +2275,16 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
             </Tooltip>
           </div>
           <div class="prompt-action" data-folded={folded("approve") ? "" : undefined}>
-            <Tooltip
-              value={language.t(
-                autoApprove() ? "prompt.action.autoApprove.enabled" : "prompt.action.autoApprove.disabled",
-              )}
-              placement="top"
-              openDelay={0}
-            >
+            <Tooltip value={autoHint()} placement="top" openDelay={0}>
               <IconButton
                 icon="shield"
                 variant="ghost"
                 size="small"
-                onClick={() => vscode.postMessage({ type: "toggleAutoApprove" })}
-                aria-label={
-                  autoApprove()
-                    ? language.t("prompt.action.autoApprove.disable")
-                    : language.t("prompt.action.autoApprove.enable")
-                }
+                onClick={() => {
+                  if (!autoBlocked()) toggleAuto()
+                }}
+                aria-disabled={autoBlocked()}
+                aria-label={autoLabel()}
                 aria-pressed={autoApprove()}
                 class={`prompt-status-button ${autoApprove() ? "prompt-status-button--active" : ""}`}
               />

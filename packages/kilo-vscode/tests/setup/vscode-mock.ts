@@ -35,6 +35,7 @@ const mockUri = {
 
 const mockVscode = {
   Uri: mockUri,
+  ExtensionMode: { Production: 0, Development: 1, Test: 2 },
   extensions: {
     getExtension: (id: string) => {
       if (id === "vscode.git") return undefined
@@ -57,6 +58,8 @@ const mockVscode = {
     asExternalUri: async <T>(uri: T) => uri,
   },
   version: "1.90.0",
+  l10n: { t: (message: string) => message },
+  ProgressLocation: { Notification: 15 },
   workspace: {
     workspaceFolders: [{ uri: { fsPath: "/repo" } }],
     /** Overridden per test to stand in for the editor's own file index. */
@@ -107,6 +110,8 @@ const mockVscode = {
     onDidChangeWindowState: () => ({ dispose: noop }),
     onDidChangeTextEditorSelection: () => ({ dispose: noop }),
     onDidChangeActiveTextEditor: () => ({ dispose: noop }),
+    onDidCloseTerminal: () => ({ dispose: noop }),
+    onDidChangeActiveTerminal: () => ({ dispose: noop }),
     activeNotebookEditor: undefined,
     visibleTextEditors: [],
     visibleNotebookEditors: [],
@@ -116,6 +121,7 @@ const mockVscode = {
     showQuickPick: async () => undefined,
     showErrorMessage: async () => undefined,
     showWarningMessage: async () => undefined,
+    withProgress: noop,
     createTerminal: () => ({ show: noop, sendText: noop, dispose: noop }),
     createOutputChannel: () => ({
       name: "",

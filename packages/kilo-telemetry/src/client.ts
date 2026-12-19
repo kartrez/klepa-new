@@ -264,9 +264,19 @@ function sanitizeAppVersion(version?: string): string | undefined {
   return APP_VERSION_RE.test(trimmed) ? trimmed : undefined
 }
 
+export interface Scope {
+  readonly distinctId: string | null
+  readonly organization: string | null
+  readonly current: () => boolean
+  readonly check: (signal?: AbortSignal) => Promise<boolean>
+}
+
+export type PostHogPolicy = (signal?: AbortSignal) => Promise<(() => boolean) | undefined>
+
 export namespace Client {
   let active = false
   let enabled = true
+  let revision = 0
   let meta: KlepaClientMeta = {
     client: "cli",
     os: process.platform,
@@ -301,10 +311,11 @@ export namespace Client {
     intervalTimer.unref?.()
   }
 
-  export function init(_dir = "") {
+  export function init(_dir = "", _options?: { policy?: PostHogPolicy; host?: string; fetchRetryDelay?: number }) {
     clearTimers()
     queue.length = 0
     active = true
+    revision++
     if (enabled) startInterval()
   }
 
@@ -319,6 +330,9 @@ export namespace Client {
   }
 
   export function setEnabled(value: boolean) {
+    if (enabled !== value) {
+      revision++
+    }
     enabled = value
     if (!value) {
       queue.length = 0
@@ -332,21 +346,28 @@ export namespace Client {
     return enabled && active
   }
 
+  export function consent() {
+    const stamp = revision
+    return () => stamp === revision && isEnabled()
+  }
+
   export function getQueueSize(): number {
     return queue.length
   }
 
-  export function capture(event: TelemetryEvent | string, properties?: Record<string, unknown>) {
-    if (!enabled || !active) return
+  export function alias(_distinctId: string, _aliasId: string, _scope?: Scope | null): void {}
+
+  export function capture(event: TelemetryEvent | string, properties?: Record<string, unknown>, _scope?: Scope | null): boolean {
+    if (!enabled || !active) return false
 
     const mapping = EVENT_MAP[String(event)]
-    if (!mapping) return
+    if (!mapping) return false
 
     let rating: KlepaFeedbackRating | undefined
     if (mapping.feedback) {
       const rawRating = properties?.rating
       if (typeof rawRating !== "string" || !VALID_RATINGS.has(rawRating as KlepaFeedbackRating)) {
-        return
+        return false
       }
       rating = rawRating as KlepaFeedbackRating
     }
@@ -371,6 +392,8 @@ export namespace Client {
     if (queue.length >= FLUSH_THRESHOLD) {
       flushInBackground(0)
     }
+
+    return true
   }
 
   function buildPayload(events: QueuedTelemetryEvent[], installationId: string, appVersion?: string): string {

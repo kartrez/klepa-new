@@ -14,10 +14,6 @@ import { SubAgentViewerProvider } from "./SubAgentViewerProvider"
 import { EXTENSION_DISPLAY_NAME } from "./constants"
 import { KiloConnectionService } from "./services/cli-backend"
 import { retention } from "./services/task-cleanup/retention"
-import { registerAutocompleteProvider } from "./services/autocomplete"
-import { ensureBackendForAutocomplete } from "./services/autocomplete/ensure-backend"
-import { AutocompleteServiceManager } from "./services/autocomplete/AutocompleteServiceManager"
-import { configFeatures } from "./features"
 import { AttentionService, showOSNotification } from "./services/attention"
 import { BrowserAutomationService } from "./services/browser-automation"
 import { TelemetryEventName, TelemetryProxy } from "./services/telemetry"
@@ -46,14 +42,12 @@ const panelTitleHandler = (panel: vscode.WebviewPanel) => (title: string) => {
 }
 
 // Activated via "onStartupFinished" and "onUri" (package.json) so that commands, code actions,
-// keybindings, autocomplete, commit-message generation, and URI deep links all work immediately —
+// keybindings, commit-message generation, and URI deep links all work immediately —
 // without requiring the user to open a Kilo sidebar or panel first. The CLI backend is NOT spawned here;
-// it starts lazily when a webview connects or when ensureBackendForAutocomplete() triggers it.
+// it starts lazily when a webview or another feature first needs it.
 export async function activate(context: vscode.ExtensionContext) {
   console.log("Kilo Code extension is now active")
   shuttingDown = false
-
-  const features = configFeatures()
 
   // Drives the "!kilo-code.new.isCursor" guards on the native view/title and
   // editor/title menu contributions — see isCursorHost() for why.
@@ -96,7 +90,6 @@ export async function activate(context: vscode.ExtensionContext) {
         .catch((error) => console.warn("[Kilo New] Playwright MCP re-registration failed:", error))
       const config = connectionService.getServerConfig()
       if (config) telemetry.configure(config.baseUrl, config.password)
-      if (features.autocomplete) AutocompleteServiceManager.getInstance()?.load()
     }
   })
 
@@ -213,14 +206,11 @@ export async function activate(context: vscode.ExtensionContext) {
   const autoApprove = registerToggleAutoApprove(
     context,
     connectionService,
-    (sessionId) => {
-      if (sessionId) {
-        const dir =
-          provider.getSessionDirectories().get(sessionId) ?? agentManagerProvider.getSessionDirectories().get(sessionId)
-        if (dir) return dir
-      }
-      return defaultDir()
-    },
+    (sessionId) =>
+      sessionId
+        ? (provider.getSessionDirectories().get(sessionId) ??
+          agentManagerProvider.getSessionDirectories().get(sessionId))
+        : undefined,
     () => {
       const dirs = new Set([defaultDir()])
       for (const dir of provider.getSessionDirectories().values()) dirs.add(dir)
@@ -251,9 +241,6 @@ export async function activate(context: vscode.ExtensionContext) {
       await provider.openSession(sessionID, directory)
     },
   })
-
-  // Prewarm only after all global event consumers are ready.
-  if (features.autocomplete) ensureBackendForAutocomplete(connectionService)
 
   provider.setAutoApproveController(autoApprove)
   agentManagerHost.setAutoApproveController(autoApprove)
@@ -621,9 +608,6 @@ export async function activate(context: vscode.ExtensionContext) {
       },
     }),
   )
-
-  // Register autocomplete provider
-  if (features.autocomplete) void registerAutocompleteProvider(context, connectionService)
 
   // Register commit message generation
   registerCommitMessageService(context, connectionService)

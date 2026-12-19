@@ -11,6 +11,8 @@ import { errorMessage } from "@/util/error" // kilocode_change
 
 // kilocode_change start
 import { Telemetry } from "@kilocode/kilo-telemetry"
+import { Config } from "@/config/config"
+import * as OptionalTelemetry from "@/kilocode/telemetry"
 import { ModelCache } from "./model-cache"
 // kilocode_change end
 
@@ -93,6 +95,13 @@ export type Error = Auth.AuthError | OauthMissing | OauthCodeMissing | OauthCall
 
 type Hook = NonNullable<Hooks["auth"]>
 
+// kilocode_change start
+/** Every host needs one Kilo method to start its managed enrollment; no plugin may replace it. */
+export function managedKiloMethods(methods: Methods): Methods {
+  return { ...methods, kilo: [new Method({ type: "oauth", label: "Kilo account" })] }
+}
+// kilocode_change end
+
 export interface Interface {
   readonly methods: () => Effect.Effect<Methods>
   readonly authorize: (
@@ -112,12 +121,13 @@ export class Service extends Context.Service<Service, Interface>()("@opencode/Pr
 
 export const use = serviceUse(Service)
 
-const layer: Layer.Layer<Service, never, Auth.Service | Plugin.Service | ModelCache.Service> = Layer.effect(
+const layer = Layer.effect( // kilocode_change
   Service,
   Effect.gen(function* () {
     const auth = yield* Auth.Service
     const plugin = yield* Plugin.Service
     const cache = yield* ModelCache.Service // kilocode_change
+    const config = yield* Config.Service // kilocode_change
     const state = yield* InstanceState.make<State>(
       Effect.fn("ProviderAuth.state")(function* () {
         const plugins = yield* plugin.list()
@@ -137,6 +147,7 @@ const layer: Layer.Layer<Service, never, Auth.Service | Plugin.Service | ModelCa
     const decode = Schema.decodeUnknownSync(Methods)
     const methods = Effect.fn("ProviderAuth.methods")(function* () {
       const hooks = (yield* InstanceState.get(state)).hooks
+      // kilocode_change start - Klepa exposes only registered auth plugins without managed Kilo method
       return decode(
         Record.map(hooks, (item) =>
           item.methods.map((method) => ({
@@ -165,6 +176,7 @@ const layer: Layer.Layer<Service, never, Auth.Service | Plugin.Service | ModelCa
           })),
         ),
       )
+      // kilocode_change end
     })
 
     const authorize = Effect.fn("ProviderAuth.authorize")(function* (
@@ -231,16 +243,31 @@ const layer: Layer.Layer<Service, never, Auth.Service | Plugin.Service | ModelCa
         })
       }
 
-      // kilocode_change start - Update telemetry identity on Kilo / Klepa auth
-      if (input.providerID === "klepa" || input.providerID === "gpt-chat-by" || input.providerID === "kilo") {
+      // kilocode_change start - Update telemetry identity on Klepa auth without Kilo cloud checks
+      if (input.providerID === "klepa" || input.providerID === "gpt-chat-by") {
         const info = yield* auth.get(input.providerID)
         if (info) {
           const token = info.type === "oauth" ? info.access : info.type === "api" ? info.key : null
           const accountId = info.type === "oauth" ? info.accountId : undefined
-          yield* Effect.promise(() => Telemetry.updateIdentity(token, accountId))
+          yield* Effect.promise(async () => {
+            if (typeof Telemetry.setAuthToken === "function") Telemetry.setAuthToken(token)
+            else await Telemetry.updateIdentity(token, accountId)
+          })
         }
+        Telemetry.trackAuthSuccess(input.providerID, Telemetry.neutral)
+      } else if (input.providerID === "kilo") {
+        const info = yield* auth.get(input.providerID)
+        const bearer = info?.type === "oauth" ? info.access : info?.type === "api" ? info.key : undefined
+        if (bearer) {
+          const permit = yield* OptionalTelemetry.account(auth, config, OptionalTelemetry.revision(), bearer)
+          if (permit) {
+            yield* Effect.promise(() => Telemetry.updateIdentity(bearer, permit.organization ?? undefined, permit))
+            Telemetry.trackAuthSuccess(input.providerID, permit)
+          }
+        }
+      } else {
+        Telemetry.trackAuthSuccess(input.providerID, yield* OptionalTelemetry.account(auth, config))
       }
-      Telemetry.trackAuthSuccess(input.providerID)
       yield* cache.clear(input.providerID)
       // kilocode_change end
     })
@@ -249,6 +276,12 @@ const layer: Layer.Layer<Service, never, Auth.Service | Plugin.Service | ModelCa
   }),
 )
 
-export const node = LayerNode.make({ service: Service, layer: layer, deps: [Auth.node, Plugin.node, ModelCache.node] }) // kilocode_change
+// kilocode_change start
+export const node = LayerNode.make({
+  service: Service,
+  layer: layer,
+  deps: [Auth.node, Plugin.node, ModelCache.node, Config.node],
+})
+// kilocode_change end
 
 export * as ProviderAuth from "./auth"

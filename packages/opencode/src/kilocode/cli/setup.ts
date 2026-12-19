@@ -6,7 +6,6 @@ import { createHelpCommand } from "@/kilocode/help-command"
 import { hasLazyCommandSelection } from "@/kilocode/cli/lazy-commands"
 import {
   AutoCommand,
-  CloudCommand,
   ConfigCLICommand,
   DaemonCommand,
   DevAliasCommand,
@@ -44,7 +43,6 @@ export namespace KiloCli {
   export function register<T>(cli: Argv<T>): Argv<T> {
     cli
       .command(KiloConsoleCommand)
-      .command(CloudCommand)
       .command(RollCallCommand)
       .command(ProfileCommand)
       .command(AutoCommand)
@@ -122,7 +120,7 @@ export namespace KiloCli {
       log.warn("klepa telemetry auth lookup failed", { err })
     }
 
-    Telemetry.trackCliStart()
+    Telemetry.trackCliStart(Telemetry.neutral)
     // Overlap the event upload with command execution so exit is not delayed by
     // a network round trip (#10242).
     Telemetry.flushInBackground()
@@ -133,7 +131,7 @@ export namespace KiloCli {
     if (info) return
     const { Telemetry } = await import("@kilocode/kilo-telemetry")
     const code = typeof process.exitCode === "number" ? process.exitCode : undefined
-    Telemetry.trackCliExit(code)
+    Telemetry.trackCliExit(code, Telemetry.neutral)
     const { SessionExport } = await import("@/kilocode/session-export")
     try {
       await SessionExport.shutdown()
