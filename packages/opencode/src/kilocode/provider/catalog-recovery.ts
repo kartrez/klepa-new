@@ -1,6 +1,8 @@
 import type { KiloModelsResult } from "@kilocode/kilo-gateway"
+import { GPT_CHAT_BY_PROVIDER_ID } from "./gpt-chat-by"
 
-export function retryable(result: KiloModelsResult) {
+export function retryable(result: KiloModelsResult, providerID: string) {
+  if (providerID === GPT_CHAT_BY_PROVIDER_ID && result.error?.kind === "schema") return true
   if (!result.error) return Object.keys(result.models).length === 0
   if (result.error.kind === "network") return true
   const status = result.error.status ?? 0

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { Provider } from "../../src/provider/provider"
 import { klepaModelId, klepaModelsFromResponse, toKlepaCatalogModel } from "../../src/kilocode/provider/klepa-models"
 
 describe("klepa models", () => {
@@ -64,4 +65,36 @@ describe("klepa models", () => {
     ])
     expect(Object.keys(models)).toEqual(["klepa/auto", "klepa/free", "google/gemini-3.1-pro"])
   })
+})
+
+test("Klepa preserves both cache rates and accepts a missing rate", () => {
+  const model = toKlepaCatalogModel({ name: "test", cacheReadsPrice: 0.0125, cacheWritesPrice: 0 })
+  expect(model.cost).toMatchObject({ cache_read: 0.0125, cache_write: 0 })
+  expect(toKlepaCatalogModel({ name: "test", cacheWritesPrice: null }).cost?.cache_write).toBeUndefined()
+})
+
+test("Klepa effort support follows the catalog even for Kimi, Qwen and GLM", () => {
+  const ids = [
+    "moonshotai/kimi-latest",
+    "moonshotai/kimi-code-latest",
+    "qwen/max-latest",
+    "z-ai/glm-latest",
+    "z-ai/glm-flash-latest",
+  ]
+  const provider = Provider.fromModelsDevProvider({
+    id: "klepa",
+    name: "Klepa",
+    env: [],
+    npm: "@ai-sdk/openai-compatible",
+    models: klepaModelsFromResponse([
+      ...ids.map((name) => ({ name, supportsReasoningEffort: true })),
+      { name: "openai/disabled", supportsReasoningEffort: false, supportedParameters: ["reasoning"] },
+    ]),
+  })
+  for (const id of ids) {
+    for (const level of ["minimal", "low", "medium", "high", "xhigh", "max", "none"]) {
+      expect(provider.models[id].variants?.[level]).toEqual({ reasoningEffort: level })
+    }
+  }
+  expect(provider.models["openai/disabled"].variants).toEqual({})
 })

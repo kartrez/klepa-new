@@ -234,3 +234,22 @@ describe("KiloSession.providerCost — fallback", () => {
     expect(result.cost).toBe(fallback)
   })
 })
+
+describe("Klepa settled cost", () => {
+  function cost(value: unknown, providerID = "klepa") {
+    return SessionNs.getUsage({
+      model: createModel({ context: 100_000, output: 32_000, cost: model().cost, providerID }),
+      usage: kiloUsage({ cost: value, cost_byn: 2, cost_details: { upstream_inference_cost: 3 } }),
+    }).cost
+  }
+
+  test("prefers the final USD amount, including zero, over estimates and upstream prices", () => {
+    expect(cost(0.000042)).toBe(0.000042)
+    expect(cost(0)).toBe(0)
+    expect(cost(0.00139455, "gpt-chat-by")).toBe(0.00139455)
+  })
+
+  test("uses the estimate when the final amount is missing or invalid", () => {
+    for (const value of [undefined, null, "0.5", -1, NaN, Infinity]) expect(cost(value)).toBe(fallback)
+  })
+})

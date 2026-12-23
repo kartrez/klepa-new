@@ -272,6 +272,36 @@ describe("KiloProvider catalog refresh", () => {
     expect(messages.at(-1)?.providers).not.toHaveProperty("kilo")
   })
 
+  it("preserves the Klepa failure for the picker and cancels the retry once it recovers", async () => {
+    const failure = { providerID: "klepa", kind: "http", status: 503 }
+    let offline = true
+    const { internal, messages } = setup(async () => ({
+      data: { ...catalog("current").data, failures: offline ? [failure] : [] },
+    }))
+    const cancel = mock(() => {})
+    const schedule = mock(() => cancel)
+    internal.catalogRetry.dispose()
+    internal.catalogRetry = createCatalogRetry({ refresh: () => void internal.fetchAndSendProviders(), schedule })
+    await internal.fetchAndSendProviders()
+    expect(messages.at(-1)).toMatchObject({ failures: [failure] })
+    expect(schedule).toHaveBeenCalledTimes(1)
+    offline = false
+    await internal.fetchAndSendProviders()
+    expect(messages.at(-1)).toMatchObject({ failures: [] })
+    expect(cancel).toHaveBeenCalledTimes(1)
+  })
+
+  it("does not keep retrying invalid Klepa credentials", async () => {
+    const { internal } = setup(async () => ({
+      data: { ...catalog("current").data, failures: [{ providerID: "klepa", kind: "unauthorized", status: 401 }] },
+    }))
+    const schedule = mock(() => () => {})
+    internal.catalogRetry.dispose()
+    internal.catalogRetry = createCatalogRetry({ refresh: () => void internal.fetchAndSendProviders(), schedule })
+    await internal.fetchAndSendProviders()
+    expect(schedule).not.toHaveBeenCalled()
+  })
+
   it("does not schedule gateway retries for a legacy catalog failure", async () => {
     const { internal, messages } = setup(async () => ({
       data: { ...catalog("current").data, failed: ["kilo"] },

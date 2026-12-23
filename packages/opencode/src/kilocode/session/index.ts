@@ -21,6 +21,7 @@ import { ENV_FEATURE } from "@kilocode/kilo-gateway"
 import { existsSync } from "fs"
 import path from "path"
 import { iife } from "@/util/iife"
+import { isKlepaProvider } from "../provider/gpt-chat-by"
 import { KiloSessionEvent, type KiloSessionCloseReason } from "./event"
 
 export namespace KiloSession {
@@ -214,7 +215,13 @@ export namespace KiloSession {
     provider?: Provider.Info
     providerID: string
   }): number | undefined {
-    if ((input.provider?.id ?? input.providerID) === "kilo") {
+    const provider = input.provider?.id ?? input.providerID
+    if (isKlepaProvider(provider)) {
+      // The final USD cost includes cached tokens. A free step is also authoritative.
+      const cost = input.usage?.providerMetadata?.aiSdk?.cost
+      return typeof cost === "number" && Number.isFinite(cost) && cost >= 0 ? cost : undefined
+    }
+    if (provider === "kilo") {
       const raw = input.usage?.providerMetadata?.["aiSdk"] as
         | { cost?: unknown; is_byok?: unknown; cost_details?: { upstream_inference_cost?: unknown } | null }
         | undefined

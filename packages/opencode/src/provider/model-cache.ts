@@ -117,16 +117,19 @@ export const layer: Layer.Layer<
       const response = yield* (options.apiKey
         ? request.pipe(HttpClientRequest.bearerToken(options.apiKey))
         : request
-      ).pipe(http.execute, Effect.timeout("10 seconds"))
-      if (response.status < 200 || response.status >= 300) {
-        log.error("klepa model fetch failed", { status: response.status, url })
-        return {}
+      ).pipe(http.execute, Effect.timeout("10 seconds"), Effect.catch(() => Effect.succeed(undefined)))
+      // A failed refresh must not look like confirmation that all saved models were removed.
+      const failed = (error: Failure): Result => ({ models: {}, error })
+      if (!response) return failed({ kind: "network" })
+      const status = response.status
+      if (status < 200 || status >= 300) {
+        return failed({ kind: status === 401 || status === 403 ? "unauthorized" : "http", status })
       }
-
-      const json = yield* HttpClientResponse.schemaBodyJson(KlepaModelsResponse)(response)
-      const models = klepaModelsFromResponse(json)
-      log.info("klepa models loaded", { count: Object.keys(models).length })
-      return models
+      const json = yield* HttpClientResponse.schemaBodyJson(KlepaModelsResponse)(response).pipe(
+        Effect.catch(() => Effect.succeed(undefined)),
+      )
+      if (!json?.length) return failed({ kind: "schema" })
+      return { models: klepaModelsFromResponse(json) }
     })
 
     const fetchApertisModels = Effect.fn("ModelCache.fetchApertisModels")(function* (options: Options) {
@@ -208,7 +211,7 @@ export const layer: Layer.Layer<
     const fetchModels = (providerID: string, options: Options): Effect.Effect<Result, unknown> => {
       if (providerID === "kilo") return kilo.fetch(options)
       if (providerID === GPT_CHAT_BY_PROVIDER_ID) {
-        return fetchKlepaModels(options).pipe(Effect.map((models) => ({ models })))
+        return fetchKlepaModels(options)
       }
       if (providerID === "apertis") {
         return fetchApertisModels(options).pipe(Effect.map((models) => ({ models })))
@@ -275,7 +278,8 @@ export const layer: Layer.Layer<
       Effect.gen(function* () {
         if ((versions.get(providerID) ?? 0) !== version) return result.models
         const empty = Object.keys(result.models).length === 0
-        const recovered = providerID === "kilo" && entry.view.empty && !empty && !result.error
+        const recovered =
+          (providerID === "kilo" || providerID === GPT_CHAT_BY_PROVIDER_ID) && entry.view.empty && !empty && !result.error
         if (result.error) {
           failures.set(providerID, result.error)
           log.warn("model fetch error", { providerID, error: result.error })
@@ -377,11 +381,11 @@ export const layer: Layer.Layer<
 
     const recover = Effect.fn("ModelCache.recover")(function* (entry: Cell, result: Result) {
       if (
-        entry.providerID !== "kilo" ||
+        (entry.providerID !== "kilo" && entry.providerID !== GPT_CHAT_BY_PROVIDER_ID) ||
         selected.get(entry.providerID) !== entry ||
         active.get(entry.providerID) !== entry ||
         entry.recovery ||
-        !retryable(result)
+        !retryable(result, entry.providerID)
       )
         return
       entry.recovery = yield* Effect.gen(function* () {
@@ -390,7 +394,7 @@ export const layer: Layer.Layer<
           yield* Effect.sleep(Duration.seconds(delay(next, attempt)))
           // A newer account or endpoint must not be replaced by this retry.
           if (selected.get(entry.providerID) !== entry || active.get(entry.providerID) !== entry) return
-          if (entry.cached && !retryable(entry.cached.result)) return
+          if (entry.cached && !retryable(entry.cached.result, entry.providerID)) return
           yield* invalidate(entry)
           const version = (versions.get(entry.providerID) ?? 0) + 1
           versions.set(entry.providerID, version)
@@ -407,7 +411,7 @@ export const layer: Layer.Layer<
           if (!value) return
           next = value
           if (selected.get(entry.providerID) !== entry || active.get(entry.providerID) !== entry) return
-          if (retryable(next)) continue
+          if (retryable(next, entry.providerID)) continue
           return
         }
       }).pipe(Effect.ensuring(Effect.sync(() => (entry.recovery = undefined))), Effect.forkIn(scope))

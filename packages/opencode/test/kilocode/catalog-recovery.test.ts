@@ -3,7 +3,6 @@ import { Effect, Layer, Ref } from "effect"
 import * as TestClock from "effect/testing/TestClock"
 import { FetchHttpClient } from "effect/unstable/http"
 import type { KiloModelsResult } from "@kilocode/kilo-gateway"
-import * as Core from "@opencode-ai/core/models-dev"
 import * as ModelsRefresh from "@opencode-ai/core/kilocode/models-refresh"
 import { LayerNode } from "@opencode-ai/core/effect/layer-node"
 import { ModelV2 } from "@opencode-ai/core/model"
@@ -64,12 +63,24 @@ it.effect("refreshes initialized provider state after a prolonged outage and rep
     yield* ModelsRefresh.watch(() => Ref.update(notifications, (count) => count + 1))
     const cfg = TestConfig.layer({ get: () => Effect.succeed({ provider: { kilo: { options } } }) })
     const access = Layer.mock(Auth.Service)({ get: () => Effect.succeed(undefined), all: () => Effect.succeed({}) })
-    const models = ModelsDev.layer.pipe(
-      Layer.provide(layer(calls, [...Array.from({ length: 8 }, () => network), catalog])),
-      Layer.provide(cfg),
-      Layer.provide(access),
-      Layer.provide(Layer.mock(Core.Service)({ get: () => Effect.succeed({}), refresh: () => Effect.void })),
-    )
+    // The production catalog loads only Klepa. Exercise the legacy Kilo cache
+    // through the provider service without contacting Klepa's public catalog.
+    const models = Layer.effect(
+      ModelsDev.Service,
+      ModelCache.Service.use((cache) =>
+        Effect.succeed(
+          ModelsDev.Service.of({
+            get: () =>
+              cache.fetch("kilo", options).pipe(
+                Effect.map((models) => ({ kilo: { id: "kilo", name: "Kilo", env: [], models } })),
+                Effect.orDie,
+              ),
+            getFailure: cache.getFailure,
+            refresh: () => Effect.void,
+          }),
+        ),
+      ),
+    ).pipe(Layer.provide(layer(calls, [...Array.from({ length: 8 }, () => network), catalog])))
     const graph = LayerNode.compile(Provider.node, [
       [ModelsDev.node, models],
       [Config.node, cfg],

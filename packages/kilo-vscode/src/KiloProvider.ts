@@ -5,6 +5,7 @@ import { TRANSIENT as MEMORY_TRANSIENT } from "@kilocode/kilo-memory/schema"
 import type {
   KiloClient,
   ProviderUsage,
+  ProviderFailure,
   Session,
   SessionStatus,
   Event,
@@ -165,7 +166,7 @@ import {
   resolveStoredKey,
 } from "./provider-actions"
 import type { StoredProviderKey } from "./provider-actions"
-import { createCatalogRetry } from "./kilo-provider/catalog-retry"
+import { createCatalogRetry, shouldRetryCatalog } from "./kilo-provider/catalog-retry"
 import { AnacondaDesktopBridge } from "./anaconda-desktop/bridge"
 import { fetchOpenAIModels, FetchModelsError } from "./shared/fetch-models"
 import type { Agent } from "@kilocode/sdk/v2/client"
@@ -431,7 +432,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   private isWebviewReady = false
   private readonly extensionVersion =
     vscode.extensions.getExtension(EXTENSION_ID)?.packageJSON?.version ?? "unknown"
-  private cachedProvidersMessage: unknown = null
+  private cachedProvidersMessage: { kiloUnavailable: boolean; failures?: ProviderFailure[] } | null = null
   /** Directory the cached provider payload was loaded for, so recovery is keyed to the active project. */
   private cachedProvidersDirectory: string | null = null
   /**
@@ -2786,6 +2787,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   private invalidateProviders(): void {
     this.providersGeneration++
     this.cachedProvidersMessage = null
+    this.catalogRetry.update(false)
     this.postMessage({ type: "providersLoading" })
   }
 
@@ -2842,7 +2844,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           this.cachedProvidersDirectory = this.settingsDirectory()
           this.providersRetry = false
           this.postMessage(message)
-          this.catalogRetry.update(unavailable)
+          this.catalogRetry.update(shouldRetryCatalog(message))
         } catch (error) {
           if (generation !== this.providersGeneration) {
             if (!this.providersQueued) return
@@ -2851,9 +2853,8 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           }
           // A rejected fetch leaves nothing cached, so retry on the next connect.
           if (!this.cachedProvidersMessage) this.providersRetry = true
-          // Keep backing off while the last loaded Kilo catalog was unavailable.
-          const last = this.cachedProvidersMessage as { kiloUnavailable?: boolean } | null
-          this.catalogRetry.update(last?.kiloUnavailable === true)
+          // A transport error during a scheduled retry must not disarm the next one.
+          this.catalogRetry.update(shouldRetryCatalog(this.cachedProvidersMessage))
           console.error("[Kilo New] KiloProvider: Failed to fetch providers:", error)
         }
         if (!this.providersQueued) return

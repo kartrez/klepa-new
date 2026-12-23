@@ -42,6 +42,7 @@ import { Identity } from "@kilocode/kilo-telemetry"
 // kilocode_change end
 import { EffectBridge } from "@/effect/bridge"
 import { RuntimeFlags } from "@/effect/runtime-flags"
+import { klepaResponse } from "@/kilocode/provider/klepa-response" // kilocode_change
 import { isKlepaProvider } from "@/kilocode/provider/gpt-chat-by" // kilocode_change
 import { LLMAISDK } from "./llm/ai-sdk"
 import { LLMNativeRuntime } from "./llm/native-runtime"
@@ -405,10 +406,8 @@ const live: Layer.Layer<
       // Default runtime path: AI SDK owns provider execution and tool dispatch;
       // LLMAISDK.toLLMEvents below normalizes fullStream parts for the processor.
       // kilocode_change start
-      const onStreamRestart =
-        isKlepaProvider(input.model.providerID) && input.model.api.npm === "@ai-sdk/openai-compatible"
-          ? input.onStreamRestart
-          : undefined
+      const klepa = isKlepaProvider(input.model.providerID) && input.model.api.npm === "@ai-sdk/openai-compatible"
+      const onStreamRestart = klepa ? input.onStreamRestart : undefined
       // kilocode_change end
       const result = streamText({
         onError(error) {
@@ -466,6 +465,7 @@ const live: Layer.Layer<
         model: wrapLanguageModel({
           model: language,
           middleware: [
+            ...(klepa ? [klepaResponse] : []), // kilocode_change
             {
               specificationVersion: "v3" as const,
               async transformParams(args) {
