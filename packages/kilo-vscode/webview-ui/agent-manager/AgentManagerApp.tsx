@@ -79,7 +79,7 @@ import { reportFailure } from "./failure-toast"
 import { TabBar } from "./TabBar"
 import { createProjectLive } from "./project/live"
 import { createProjectSessionsLive } from "./project/sessions-live"
-import { worktreeSessionIds as worktreeMembership, worktreeSessions } from "./project/session-filter"
+import { worktreeSessions } from "./project/session-filter"
 import { applyProjectSelection, createTargetRememberer } from "./project/selection"
 import {
   createLocalSessions,
@@ -835,12 +835,6 @@ const AgentManagerContent: Component = () => {
     const sel = selection()
     if (!sel || sel === LOCAL) return []
     return sessionsForWorktree(sel)
-  })
-
-  const activeWorktreeSessionIds = createMemo<ReadonlySet<string> | undefined>(() => {
-    const sel = selection()
-    if (!sel || sel === LOCAL) return undefined
-    return worktreeMembership(sel, managedSessions())
   })
 
   const activeTabs = createMemo((): SessionInfo[] => {
@@ -2258,7 +2252,6 @@ const AgentManagerContent: Component = () => {
               return true
             }}
             onBack={closeHistory}
-            worktreeSessionIds={historyProject() ? undefined : activeWorktreeSessionIds}
             sessionIds={historySessionIds}
             rowActions={historyRowActions}
           />
