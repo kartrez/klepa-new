@@ -131,3 +131,19 @@ test("login flow captures app_open, auth_success, and cli_exit in order", async 
   expect(reqs[0]!.headers.authorization).toBe("Bearer test-token")
   expect(reqs[0]!.body.events.map((e) => e.event)).toEqual(["app_open", "auth_success", "cli_exit"])
 })
+
+test("VS Code responses use the turn ID for deduplication, without sending message contents", async () => {
+  const env = { TEST_RESPONSE: "1", KILO_PLATFORM: "vscode" }
+  const batches = await run(env)
+  expect(batches[0]?.url).toBe("https://telemetry.example.test/api/klepa/telemetry")
+  expect(batches[0]?.body.client).toBe("vscode")
+  const responses = batches.flatMap((entry) => entry.body.events).filter((event) => event.event === "response_success")
+  expect(responses.map((event) => event.reference)).toEqual(["msg_1234", "msg_1234", "msg_5678"])
+  for (const event of responses) {
+    expect(event.props).not.toHaveProperty("messageID")
+    expect(event.props).not.toHaveProperty("text")
+  }
+  expect(await run({ ...env, DO_NOT_TRACK: "1" })).toEqual([])
+  const cli = await run({ TEST_RESPONSE: "1" })
+  expect(cli.flatMap((entry) => entry.body.events).map((event) => event.event)).toEqual(["app_open"])
+})

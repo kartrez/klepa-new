@@ -27,6 +27,7 @@ globalThis.fetch = Object.assign(
         headers[k.toLowerCase()] = v
       }
     }
+    if (options.method !== "POST") throw new Error("Expected POST")
     requests.push({
       url: String(url),
       headers,
@@ -54,6 +55,12 @@ if (process.env.TEST_LOGIN) {
   Telemetry.trackCliExit(0)
 } else {
   Telemetry.trackCliStart()
+}
+if (process.env.TEST_RESPONSE) {
+  Telemetry.trackResponseSuccess("msg_1234")
+  Telemetry.trackResponseSuccess("msg_1234")
+  Telemetry.trackResponseSuccess("msg_5678")
+  Telemetry.trackResponseSuccess("not a message id")
 }
 await Telemetry.shutdown(1000)
 console.log(JSON.stringify(requests))

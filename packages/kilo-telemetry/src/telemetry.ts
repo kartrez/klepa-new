@@ -241,6 +241,10 @@ export namespace Telemetry {
     track(TelemetryEvent.SESSION_MESSAGE, { sessionId, source })
   }
 
+  export function trackResponseSuccess(messageID: string) {
+    if (resolveClient() === "vscode") track(TelemetryEvent.TASK_COMPLETED, { messageID })
+  }
+
   // LLM
   export function trackLlmCompletion(properties: {
     taskId?: string

@@ -24,7 +24,7 @@ import { buildWebviewHtml, getWebviewFontSize, isCursorHost } from "./utils"
 import { saveImage } from "./kilo-provider/save-image"
 import { handleEditorAction } from "./kilo-provider/editor-actions"
 import { exportTranscript } from "./kilo-provider/export-transcript"
-import { TelemetryProxy, type TelemetryPropertiesProvider, pushTelemetryState } from "./services/telemetry"
+import { TelemetryEventName, TelemetryProxy, type TelemetryPropertiesProvider, pushTelemetryState } from "./services/telemetry"
 import {
   sessionToWebview,
   indexProvidersById,
@@ -5008,7 +5008,6 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   }
 
   async handleGptChatByAuthCallback(uri: vscode.Uri): Promise<void> {
-    console.log("[Kilo New] Auth callback URI:", uri.toString())
     const { token, state } = parseAuthCallback(uri)
     if (!token) {
       this.postMessage({ type: "authFailed", error: "Missing token in auth callback" })
@@ -5025,7 +5024,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     completeTelegramAuth(state, token)
 
     try {
-      await this.finishGptChatByAuth(token)
+      await this.finishGptChatByAuth(token, "browser")
     } catch (error) {
       this.postMessage({
         type: "authFailed",
@@ -5062,7 +5061,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     if (!(await this.ensureAuthClient())) return
 
     try {
-      await this.finishGptChatByAuth(key)
+      await this.finishGptChatByAuth(key, "manual")
     } catch (error) {
       this.postMessage({
         type: "authFailed",
@@ -5071,13 +5070,20 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     }
   }
 
-  private async finishGptChatByAuth(token: string) {
-    if (!this.client) return
-    if (this.gptChatByAuthToken === token) return
+  private async finishGptChatByAuth(token: string, source: "browser" | "manual") {
+    const client = this.client
+    if (!client || this.gptChatByAuthToken === token) return
     this.gptChatByAuthToken = token
-    await saveToken(this.client, token)
-    await this.disposeGlobal()
-    await this.fetchAndSendProviders()
+    try {
+      await saveToken(client, token)
+      await this.disposeGlobal()
+      await this.fetchAndSendProviders()
+    } catch (error) {
+      // A retry after a failed save is not a duplicate of a completed login.
+      if (this.gptChatByAuthToken === token) this.gptChatByAuthToken = undefined
+      throw error
+    }
+    if (source === "browser") TelemetryProxy.capture(TelemetryEventName.ACCOUNT_CONNECT_SUCCESS)
     this.postMessage({ type: "authComplete" })
     await this.handleRefreshBalance()
   }
@@ -5144,7 +5150,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       const token = await startTelegramAuth((url) => {
         void vscode.env.openExternal(vscode.Uri.parse(url))
       })
-      await this.finishGptChatByAuth(token)
+      await this.finishGptChatByAuth(token, "browser")
     } catch (error) {
       if (getErrorMessage(error) === AUTH_CANCELLED) return
       this.postMessage({

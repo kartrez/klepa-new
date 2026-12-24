@@ -6,6 +6,7 @@ export enum TelemetryEvent {
   // Session Events
   SESSION_START = "Session Start",
   SESSION_END = "Session End",
+  TASK_COMPLETED = "Task Completed",
   SESSION_MESSAGE = "Session Message",
 
   // Model Usage

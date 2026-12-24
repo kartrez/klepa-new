@@ -1553,6 +1553,7 @@ export const layer = Layer.effect(
       const ctx = yield* InstanceState.context
       let structured: unknown
       let step = 0
+      let generatedID: MessageID | undefined // kilocode_change - exclude replays of a previously completed turn
       const session = yield* sessions.get(sessionID).pipe(Effect.orDie)
 
       while (true) {
@@ -1738,6 +1739,7 @@ export const layer = Layer.effect(
           time: { created: Date.now() },
           sessionID,
         }
+        generatedID = msg.id // kilocode_change
         yield* sessions.updateMessage(msg)
         const finalize = Effect.gen(function* () {
           if (msg.time.completed) return
@@ -2012,7 +2014,13 @@ export const layer = Layer.effect(
       yield* compaction.prune({ sessionID, reason: "normal" }).pipe(Effect.ignore, Effect.forkIn(scope))
       // kilocode_change - Kilo defers session titles; see kilocode/session/title.ts
       yield* KiloSessionTitle.deferred({ sessionID, scope, sessions, database, generate: title }).pipe(Effect.ignore)
-      return yield* lastAssistant(sessionID)
+      // kilocode_change start - record a final response, not intermediate provider calls
+      const response = yield* lastAssistant(sessionID)
+      if (!session.parentID && !closeReasons.has(sessionID)) {
+        KiloSessionProcessor.trackResponse(response, generatedID)
+      }
+      return response
+      // kilocode_change end
     })
 
     // kilocode_change start

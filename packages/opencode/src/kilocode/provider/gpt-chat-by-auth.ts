@@ -17,12 +17,12 @@ export async function GptChatByAuthPlugin(_input: PluginInput): Promise<Hooks> {
         },
         {
           type: "oauth",
-          label: "Telegram",
+          label: "Klepa AI",
           async authorize() {
             return {
               url: "",
               method: "code" as const,
-              instructions: "Open Telegram login in the browser. The extension will complete sign-in automatically.",
+              instructions: "Sign in with Yandex, Telegram or Google in the browser tab opened by Klepa AI.",
               async callback(code: string) {
                 const key = code.trim()
                 if (!key) return { type: "failed" as const }

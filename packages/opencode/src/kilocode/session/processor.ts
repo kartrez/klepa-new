@@ -123,6 +123,13 @@ export namespace KiloSessionProcessor {
     }
   }
 
+  export function trackResponse({ info, parts }: MessageV2.WithParts, generatedID?: string) {
+    if (info.role !== "assistant" || info.id !== generatedID || info.error || info.summary) return
+    if (info.finish !== "stop" || !info.time.completed || parts.some((part) => part.type === "tool")) return
+    if (!parts.some((part) => part.type === "text" && !part.ignored && !part.synthetic && part.text.trim())) return
+    Telemetry.trackResponseSuccess(info.parentID)
+  }
+
   /**
    * Track LLM completion telemetry for a finished step.
    * Only fires if at least one token bucket is non-zero.

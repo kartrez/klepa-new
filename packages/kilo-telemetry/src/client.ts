@@ -124,7 +124,7 @@ const EVENT_MAP: Record<string, EventMapping> = {
   [TelemetryEvent.SESSION_START]: { name: "session_start" },
   "Task Created": { name: "session_start" },
   "Task Reopened": { name: "session_start" },
-  "Task Completed": { name: "response_success" },
+  [TelemetryEvent.TASK_COMPLETED]: { name: "response_success" },
   [TelemetryEvent.LLM_COMPLETION]: { name: "llm_completion" },
   [TelemetryEvent.TOOL_USED]: { name: "tool_used" },
   [TelemetryEvent.AGENT_USED]: { name: "agent_used" },
@@ -182,6 +182,12 @@ function sanitizeReferenceSegment(value: unknown): string {
 function buildReference(eventName: KlepaEventName, occurredAt: string, properties?: Record<string, unknown>): string {
   if (eventName === "app_open") {
     return occurredAt.slice(0, 10)
+  }
+
+  if (eventName === "response_success") {
+    // Retries of the same turn must have the same server deduplication key.
+    const id = properties?.messageID
+    return typeof id === "string" && /^msg_[a-zA-Z0-9_-]{1,124}$/.test(id) ? id : ""
   }
 
   if (eventName === "session_start") {
@@ -353,6 +359,7 @@ export namespace Client {
 
     const occurredAt = new Date().toISOString()
     const reference = buildReference(mapping.name, occurredAt, properties)
+    if (!reference) return
     const props = sanitizeProps(properties, meta, mapping)
 
     const queued: QueuedTelemetryEvent = {

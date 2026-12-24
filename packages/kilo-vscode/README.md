@@ -14,7 +14,7 @@
 *   **Оплата в BYN.** Карты БЕЛКАРТ, МИР, Visa и Mastercard банков РБ. Пополнение от 5 BYN.
 *   **Без подписки.** Списание только за фактические запросы.
 *   **Бесплатные модели.** Доступны сразу после входа, с суточным лимитом.
-*   **Вход через Telegram или Google.** Зарубежная карта и аккаунт Anthropic или OpenAI не нужны.
+*   **Вход через Яндекс, Telegram или Google.** Зарубежная карта и аккаунт Anthropic или OpenAI не нужны.
 
 ---
 
@@ -32,21 +32,25 @@
 ## 🛠️ Начало работы
 
 1.  Установите плагин Klepa AI в VS Code.
-2.  Войдите через Telegram или Google и вернитесь в VS Code.
-3.  Выберите бесплатную модель и [исправьте тест корзины в VS Code](https://klepa.gpt-chat.by/quickstart/#test-korziny).
+2.  В панели Клёпы нажмите **Войти через сайт**. Выберите Яндекс, Telegram или Google в открывшейся вкладке и вернитесь в VS Code. Вход в кабинет на главной странице сам по себе редактор не подключает.
+3.  Откройте папку проекта, выберите режим Ask и **klepa/free** с суточным лимитом. Спросите «Как запустить тесты? Ничего не меняй».
+
+[Посмотрите решение в терминале за 24 секунды](https://klepa.gpt-chat.by/klepa-cli-primer/#zapis) или [повторите задачу в VS Code](https://klepa.gpt-chat.by/quickstart/#test-korziny). Корзина применяет скидку дважды. После правки тот же тест получает 90 вместо 81.
+
+[![Тест до и после исправления скидки](https://klepa.gpt-chat.by/examples/cart/result.png)](https://klepa.gpt-chat.by/klepa-cli-primer/#zapis)
 
 ---
 
 ## ❓ Вопросы и ответы
 
 **Как пользоваться Claude в VS Code из Беларуси?**
-Установите Klepa AI, войдите через Telegram или Google и выберите модель Claude в списке моделей. Аккаунт Anthropic и VPN не нужны.
+Установите Klepa AI, войдите через Яндекс, Telegram или Google и выберите модель Claude в списке моделей. Аккаунт Anthropic и VPN не нужны.
 
 **Как оплатить Claude и Claude Code из Беларуси?**
 Белорусской картой Anthropic не оплатить. В Klepa AI модели Claude оплачиваются с баланса в BYN картой БЕЛКАРТ, МИР, Visa или Mastercard банка РБ. Подробно — [как оплатить Claude Code из Беларуси](https://klepa.gpt-chat.by/claude-code-oplata/).
 
 **Нужна ли верификация аккаунта Claude?**
-Нет. Вы входите в Klepa AI через Telegram или Google, а не в аккаунт Anthropic.
+Нет. Вы входите в Klepa AI через Яндекс, Telegram или Google, а не в аккаунт Anthropic.
 
 **Можно ли работать с моделями GPT, как в Codex?**
 Да. Модели GPT доступны в том же списке моделей, без аккаунта OpenAI. Подробно — [Codex в Беларуси](https://klepa.gpt-chat.by/codex/).
