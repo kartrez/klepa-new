@@ -1,0 +1,23 @@
+packages/opencode/test/kilocode/session-prompt-permission-refresh.test.ts
+  s_e445f9ea96ece8::t_77d852204cfd91 5,1552-1576,1578-1583,1586-1587,1589-1612
+  s_e445f9ea96ece8::t_22494ba3b04794 1584-1585,1588
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.71",
+  "base_commit_sha": "b46f0447550b791ea013983327fc0f18aeaf5659",
+  "prompts": {},
+  "sessions": {
+    "s_e445f9ea96ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7550c645-4038-4282-ae18-86f190870a31",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "azhaliazouski <azhaliazouski@marfa-tech.com>",
+      "accepted_lines": 61,
+      "overridden_lines": 1
+    }
+  },
+  "install_id": "6bb35f1b-13de-4f29-82d6-96fc6b3ae5f8"
+}
