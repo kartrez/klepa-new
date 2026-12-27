@@ -12174,6 +12174,12 @@
                   },
                   "language": {
                     "type": "string"
+                  },
+                  "providerID": {
+                    "type": "string"
+                  },
+                  "modelID": {
+                    "type": "string"
                   }
                 },
                 "required": ["path"],

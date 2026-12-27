@@ -32,10 +32,12 @@ function findRepository(repositories: GitRepository[], arg?: vscode.SourceContro
 export function registerCommitMessageService(
   context: vscode.ExtensionContext,
   connectionService: KiloConnectionService,
+  getModel?: () => { providerID: string; modelID: string } | undefined,
 ): vscode.Disposable[] {
   const command = vscode.commands.registerCommand(
     "kilo-code.new.generateCommitMessage",
     async (arg?: vscode.SourceControl) => {
+      const active = getModel?.()
       const extension = vscode.extensions.getExtension<GitExtensionExports>("vscode.git")
       if (!extension) {
         vscode.window.showErrorMessage("Git extension not found")
@@ -95,7 +97,13 @@ export function registerCommitMessageService(
 
             try {
               const { data } = await client.commitMessage.generate(
-                { path, selectedFiles: undefined, previousMessage, language: getCommitMessageLanguage(vscode) },
+                {
+                  path,
+                  selectedFiles: undefined,
+                  previousMessage,
+                  language: getCommitMessageLanguage(vscode),
+                  ...(active ? { providerID: active.providerID, modelID: active.modelID } : {}),
+                },
                 { throwOnError: true, signal: controller.signal },
               )
               const message = data.message

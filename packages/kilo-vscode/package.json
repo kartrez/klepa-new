@@ -2,7 +2,7 @@
   "name": "copy-coder",
   "displayName": "Klepa AI — ИИ-агент для VS Code без VPN: Claude, GPT, Gemini",
   "description": "ИИ-агент для VS Code из Беларуси без VPN: Claude, GPT, Gemini. Бесплатная модель, оплата в BYN картами БЕЛКАРТ, МИР, Visa.",
-  "version": "0.4.29",
+  "version": "0.4.30",
   "icon": "assets/icons/logo-outline-black.png",
   "galleryBanner": {
     "color": "#FFFFFF",
@@ -914,6 +914,7 @@
         "kilo-code.new.autoApprove.enabled": {
           "type": "boolean",
           "default": false,
+          "scope": "application",
           "description": "Start Klepa AI with the main auto-approve toggle enabled. When enabled, permission prompts are approved automatically. Sandbox escalation prompts are always excluded."
         },
         "kilo-code.new.maxCost": {
