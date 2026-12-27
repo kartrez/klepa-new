@@ -28,6 +28,7 @@ import { SessionSummary } from "../../src/session/summary"
 import { Snapshot } from "../../src/snapshot"
 import { SyncEvent } from "../../src/sync"
 import { InvalidArgumentsError, Tool } from "../../src/tool/tool"
+import { InvalidToolCallError } from "../../src/kilocode/session/invalid-tool-call"
 import { Truncate } from "../../src/tool/truncate"
 import * as Log from "@opencode-ai/core/util/log"
 import * as CrossSpawnSpawner from "@opencode-ai/core/cross-spawn-spawner"
@@ -148,6 +149,20 @@ function invalid(index: number, message = detail, name = "edit"): Event[] {
   ]
 }
 
+function rejected(index: number): Event[] {
+  const id = `none-${index}`
+  return [
+    LLMEvent.toolInputStart({ id, name: "missing" }),
+    LLMEvent.toolCall({ id, name: "missing", input: {} }),
+    LLMEvent.toolError({
+      id,
+      name: "missing",
+      message: "unavailable tool",
+      error: new InvalidToolCallError("missing", "unavailable tool"),
+    }),
+  ]
+}
+
 function step(index: number, ...events: Event[]): Event[] {
   return [
     LLMEvent.stepStart({ index }),
@@ -238,7 +253,7 @@ describe("session processor invalid-argument circuit breaker", () => {
         expect(last.result).toBe("stop")
         expect(last.message.error?.name).toBe("APIError")
         if (last.message.error?.name !== "APIError") return
-        expect(last.message.error.data.message).toContain("consecutive invalid-argument failures")
+        expect(last.message.error.data.message).toContain("3 раза подряд неверно вызвала инструмент")
         expect(last.message.error.data.isRetryable).toBe(false)
       }),
     ),
@@ -254,7 +269,23 @@ describe("session processor invalid-argument circuit breaker", () => {
         expect(last.result).toBe("stop")
         expect(last.message.error?.name).toBe("APIError")
         if (last.message.error?.name !== "APIError") return
-        expect(last.message.error.data.message).toContain("consecutive invalid-argument failures")
+        expect(last.message.error.data.message).toContain("3 раза подряд неверно вызвала инструмент")
+      }),
+    ),
+  )
+
+  it.effect("counts calls rejected before the tool together with invalid arguments", () =>
+    provideTmpdirProject((dir) =>
+      Effect.gen(function* () {
+        const state = yield* turn(dir)
+        yield* run(state, step(0, ...rejected(1)))
+        const second = yield* run(state, step(1, ...invalid(1)))
+        expect(second.result).toBe("continue")
+        const last = yield* run(state, step(2, ...rejected(2)))
+        expect(last.result).toBe("stop")
+        expect(last.message.error?.name).toBe("APIError")
+        if (last.message.error?.name !== "APIError") return
+        expect(last.message.error.data.message).toContain("«missing»")
       }),
     ),
   )

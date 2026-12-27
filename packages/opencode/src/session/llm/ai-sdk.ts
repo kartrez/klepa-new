@@ -5,6 +5,7 @@ import { errorMessage } from "@/util/error"
 import { KiloRoutedModel } from "@/kilocode/session/routed-model" // kilocode_change
 import { KiloResponseMetadata } from "@/kilocode/session/response-metadata" // kilocode_change
 import { KiloGeneratedFile } from "@/kilocode/session/generated-file" // kilocode_change
+import { InvalidToolCallError } from "@/kilocode/session/invalid-tool-call" // kilocode_change
 import { ProviderIdleTimeout, recoveryFrame } from "@/kilocode/provider/stream-recovery" // kilocode_change
 import { ProviderError } from "@/provider/error"
 
@@ -20,6 +21,7 @@ export function adapterState() {
     currentTextID: undefined as string | undefined,
     currentReasoningID: undefined as string | undefined,
     toolNames: {} as Record<string, string>,
+    invalidTools: new Set<string>(), // kilocode_change - вызовы, которые AI SDK отклонил до запуска инструмента
     copilotTotalNanoAiu: undefined as number | undefined,
     files: [] as KiloGeneratedFile.File[], // kilocode_change - model-generated images for the current step
   }
@@ -254,6 +256,7 @@ export function toLLMEvents(
     case "tool-call":
       return Effect.sync(() => {
         state.toolNames[event.toolCallId] = event.toolName
+        if ("invalid" in event && event.invalid) state.invalidTools.add(event.toolCallId) // kilocode_change
         return [
           LLMEvent.toolCall({
             id: event.toolCallId,
@@ -289,7 +292,11 @@ export function toLLMEvents(
             id: event.toolCallId,
             name,
             message: errorMessage(event.error),
-            error: event.error,
+            // kilocode_change start
+            error: state.invalidTools.delete(event.toolCallId)
+              ? new InvalidToolCallError(name, event.error)
+              : event.error,
+            // kilocode_change end
             providerMetadata: providerMetadata(event.providerMetadata),
           }),
         ]
