@@ -127,6 +127,7 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
           session: input.session,
           request: {
             ...req,
+            signal: options.abortSignal,
             sessionID: input.session.id,
             tool: { messageID: input.processor.message.id, callID: options.toolCallId },
           },
@@ -166,7 +167,8 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
               },
             }),
           ),
-          Effect.asVoid,
+          // Stop can also arrive while approval metadata is being saved.
+          Effect.flatMap(() => (options.abortSignal?.aborted ? Effect.interrupt : Effect.void)),
           Effect.orDie,
         ),
     }

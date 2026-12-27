@@ -46,8 +46,8 @@ export type NotFoundError = PermissionV1.NotFoundError
 export type Error = PermissionV1.Error
 export const ReplyInput = PermissionV1.ReplyInput
 export type ReplyInput = PermissionV1.ReplyInput
-// Kilo extends upstream's AskInput with an optional hardRuleset (consumed by drain + session/prompt)
-export type AskInput = PermissionV1.AskInput & { hardRuleset?: PermissionV1.Ruleset }
+// Keep the rule ceiling and tool lifetime internal, out of the wire request.
+export type AskInput = PermissionV1.AskInput & { hardRuleset?: PermissionV1.Ruleset; signal?: AbortSignal }
 // kilocode_change end
 
 // kilocode_change start
@@ -195,7 +195,8 @@ const layer = Layer.effect(
     const ask = Effect.fn("Permission.ask")(function* (input: AskInput) {
       const { approved, pending } = yield* InstanceState.get(state)
       // kilocode_change start
-      const { ruleset, hardRuleset, ...request } = input
+      const { ruleset, hardRuleset, signal, ...request } = input
+      if (signal?.aborted) return yield* Effect.interrupt
       const s = yield* InstanceState.get(state)
       const local = s.session[request.sessionID] ?? []
       // kilocode_change end
@@ -278,16 +279,33 @@ const layer = Layer.effect(
       yield* Effect.logInfo("asking", { id, permission: info.permission, patterns: info.patterns })
 
       const deferred = yield* Deferred.make<void, RejectedError | CorrectedError>()
-      pending.set(id, { info, ruleset, hardRuleset, deferred }) // kilocode_change
-      yield* events.publish(Event.Asked, info) // kilocode_change - was bus.publish
-      // kilocode_change start - was `return yield* Effect.ensuring(...)`; report the manual decision to callers
+      // kilocode_change start - an SDK tool can outlive the stream that started it.
+      // Withdraw synchronously so neither a late reply nor a saved rule can approve it.
+      let withdrawn = false
+      const withdraw = () => {
+        if (pending.get(id)?.deferred !== deferred) return
+        pending.delete(id)
+        withdrawn = true
+        Deferred.doneUnsafe(deferred, Effect.interrupt)
+      }
       yield* Effect.ensuring(
-        Deferred.await(deferred),
-        Effect.sync(() => {
-          pending.delete(id)
+        Effect.gen(function* () {
+          if (signal?.aborted) return yield* Effect.interrupt
+          pending.set(id, { info, ruleset, hardRuleset, deferred })
+          signal?.addEventListener("abort", withdraw, { once: true })
+          yield* events.publish(Event.Asked, info)
+          return yield* Deferred.await(deferred)
+        }),
+        Effect.gen(function* () {
+          signal?.removeEventListener("abort", withdraw)
+          withdraw()
+          if (withdrawn) {
+            yield* events.publish(Event.Replied, { sessionID: info.sessionID, requestID: id, reply: "reject" })
+          }
         }),
       )
-      return { manual: true } // the user was prompted and replied
+      if (signal?.aborted) return yield* Effect.interrupt
+      return { manual: true }
       // kilocode_change end
     })
 
