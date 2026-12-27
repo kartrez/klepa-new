@@ -82,7 +82,7 @@ describe("KiloProvider catalog refresh", () => {
       organizationId: null,
       ready: true,
       authStates: { klepa: "api" },
-      defaultSelection: { providerID: "klepa", modelID: "klepa/auto" },
+      defaultSelection: { providerID: "klepa", modelID: "openai/gpt-astra-latest" },
       defaults: { klepa: "account/model" },
     })
     expect(JSON.stringify(messages)).not.toContain("test-key")

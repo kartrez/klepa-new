@@ -1,6 +1,6 @@
 import { InstallationVersion } from "@opencode-ai/core/installation/version"
 
-export const KLEPA_DEFAULT_MODEL_ID = "klepa/auto"
+export const KLEPA_DEFAULT_MODEL_ID = "openai/gpt-astra-latest"
 
 export const GPT_CHAT_BY_PROVIDER_ID = "klepa"
 

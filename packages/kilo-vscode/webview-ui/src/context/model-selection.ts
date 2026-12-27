@@ -32,5 +32,7 @@ export function resolveModelSelection(input: {
     const model = validate(selection)
     if (model) return model
   }
-  return validate(input.fallback)
+  const fallback = validate(input.fallback)
+  if (fallback || input.fallback?.providerID !== "klepa") return fallback
+  return validate({ providerID: "klepa", modelID: "klepa/auto" })
 }

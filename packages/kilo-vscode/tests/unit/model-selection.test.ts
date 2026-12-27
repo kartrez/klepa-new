@@ -1,3 +1,4 @@
+import { KILO_AUTO as klepaDefault } from "../../src/shared/provider-model"
 import { describe, expect, it } from "bun:test"
 import { resolveModelSelection } from "../../webview-ui/src/context/model-selection"
 import type { ModelSelection, Provider } from "../../webview-ui/src/types/messages"
@@ -107,4 +108,18 @@ describe("resolveModelSelection", () => {
     const resolved = resolveModelSelection({ ...base(), session: { providerID: "unknown", modelID: "m" } })
     expect(resolved).toEqual(KILO_AUTO)
   })
+})
+
+it("selects Astra on first use and respects a saved Auto selection", () => {
+  const auto = { providerID: "klepa", modelID: "klepa/auto" }
+  const astra = { providerID: "klepa", modelID: "openai/gpt-astra-latest" }
+  const input = {
+    providers: { klepa: makeProvider("klepa", [auto.modelID, astra.modelID]) },
+    connected: ["klepa"],
+    fallback: klepaDefault,
+  }
+  expect(resolveModelSelection(input)).toEqual(astra)
+  expect(resolveModelSelection({ ...input, recent: [auto] })).toEqual(auto)
+  expect(resolveModelSelection({ ...input, global: auto })).toEqual(auto)
+  expect(resolveModelSelection({ ...input, providers: { klepa: makeProvider("klepa", [auto.modelID]) } })).toEqual(auto)
 })

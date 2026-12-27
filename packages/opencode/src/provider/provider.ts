@@ -51,7 +51,7 @@ import {
 } from "@/kilocode/provider/provider"
 import * as ModelsRefresh from "@/kilocode/provider/models-refresh"
 import { bedrockAuth, providerKey, vertexAuth, vertexCredentials, vertexOptions } from "@/kilocode/provider/cloud-auth"
-import { isKlepaProvider } from "@/kilocode/provider/gpt-chat-by"
+import { isKlepaProvider, KLEPA_DEFAULT_MODEL_ID } from "@/kilocode/provider/gpt-chat-by"
 // kilocode_change end
 import { ProviderError } from "./error"
 
@@ -1198,8 +1198,16 @@ export function toPublicInfo(provider: Info): Info {
   )
 }
 
+function preferredModel<T extends { id: string }>(providerID: string, models: Record<string, T>) {
+  if (isKlepaProvider(providerID)) {
+    const model = models[KLEPA_DEFAULT_MODEL_ID] ?? models["klepa/auto"]
+    if (model) return model
+  }
+  return sort(Object.values(models))[0]
+}
+
 export function defaultModelIDs<T extends { models: Record<string, { id: string }> }>(providers: Record<string, T>) {
-  return mapValues(providers, (item) => sort(Object.values(item.models))[0].id)
+  return mapValues(providers, (item, id) => preferredModel(id, item.models).id)
 }
 
 export class ModelNotFoundError extends Schema.TaggedErrorClass<ModelNotFoundError>()("ProviderModelNotFoundError", {
@@ -2197,7 +2205,7 @@ const layer = Layer.effect(
       const configured = Object.keys(cfg.provider ?? {})
       const provider = Object.values(s.providers).find((p) => configured.length === 0 || configured.includes(p.id))
       if (!provider) return yield* new NoProvidersError()
-      const [model] = sort(Object.values(provider.models))
+      const model = preferredModel(provider.id, provider.models)
       if (!model) return yield* new NoModelsError({ providerID: provider.id })
       return {
         providerID: provider.id,
