@@ -1,0 +1,81 @@
+packages/opencode/src/session/llm/ai-sdk.ts
+  s_e445f9ea96ece8::t_31213788e2267a 295-299
+packages/opencode/test/kilocode/session-invalid-tool-call.test.ts
+  s_e445f9ea96ece8::t_05d8949b15c4db 32
+packages/opencode/test/kilocode/session-prompt-permission-refresh.test.ts
+  s_e445f9ea96ece8::t_77d852204cfd91 5,1552-1612
+packages/opencode/src/kilocode/session/processor.ts
+  s_e445f9ea96ece8::t_31213788e2267a 384-386,402,410-412
+bun.lock
+  s_e445f9ea96ece8::t_e05f67cfa4661f 459
+packages/kilo-vscode/package.json
+  s_e445f9ea96ece8::t_e05f67cfa4661f 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.71",
+  "base_commit_sha": "92ebdadef1d9ff95069cd0bcf4f9455f6dd91719",
+  "prompts": {},
+  "sessions": {
+    "s_e445f9ea96ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7550c645-4038-4282-ae18-86f190870a31",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "azhaliazouski <azhaliazouski@marfa-tech.com>",
+      "usage": [
+        {
+          "model": "claude-opus-5-6",
+          "input_tokens": 388,
+          "output_tokens": 284481,
+          "cache_read_tokens": 36281682,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 1891856,
+          "assistant_messages": 165,
+          "turns": 6,
+          "ai_wall_ms": 642076,
+          "first_ts": "2026-12-27T12:20:01.943Z",
+          "last_ts": "2026-12-27T12:55:28.429Z",
+          "session_total_output_tokens": 284481
+        }
+      ],
+      "tools": [
+        {
+          "tool": "Bash",
+          "model": "claude-opus-5-6",
+          "calls": 79,
+          "result_chars": 498293,
+          "result_input_tokens": 96,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 423757,
+          "call_output_tokens": 144169
+        },
+        {
+          "tool": "TaskStop",
+          "model": "claude-opus-5-6",
+          "calls": 1,
+          "result_chars": 1109,
+          "result_input_tokens": 4,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 22075,
+          "call_output_tokens": 6712
+        },
+        {
+          "tool": "ToolSearch",
+          "model": "claude-opus-5-6",
+          "calls": 1,
+          "result_chars": 0,
+          "result_input_tokens": 2,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 5772,
+          "call_output_tokens": 1335
+        }
+      ],
+      "context_at_start_tokens": 77789,
+      "accepted_lines": 76,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "6bb35f1b-13de-4f29-82d6-96fc6b3ae5f8"
+}
