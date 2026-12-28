@@ -5,6 +5,9 @@ description: Create a GitHub tracking issue in Kilo-Org/kilocode that captures a
 
 # Track V1 Change For V2
 
+Upstream only. Use this procedure only when the user explicitly requests tracking in Kilo-Org/kilocode
+and the GitHub repository of origin matches that target. Stop on forks before any label, issue or comment command.
+
 opencode v2 is a complete rewrite, so Kilo v1 fixes and features do not carry over automatically. This
 skill records *what the behavior was and why it mattered* in enough detail that a v2 agent can either
 confirm v2 already covers it or implement it from scratch without reading v1 code.
