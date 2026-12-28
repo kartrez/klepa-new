@@ -18,6 +18,7 @@ import {
 
 export { EditorContext } from "@/kilocode/editor-context" // kilocode_change
 import { ProviderIdleTimeout } from "@/kilocode/provider/stream-recovery" // kilocode_change
+import { BillingError } from "@/kilocode/provider/klepa-billing" // kilocode_change
 import { NamedError } from "@opencode-ai/core/util/error"
 import { APICallError, convertToModelMessages, LoadAPIKeyError, type ModelMessage, type UIMessage } from "ai"
 import { Database } from "@opencode-ai/core/database/database"
@@ -771,6 +772,18 @@ export function fromError(
         },
       ).toObject()
     // kilocode_change start
+    case e instanceof BillingError:
+      if (e.payload.code === "context_length_exceeded") {
+        return new ContextOverflowError({ message: e.message, responseBody: JSON.stringify(e.payload) }).toObject()
+      }
+      return new APIError({
+        message: e.message,
+        statusCode: e.status,
+        isRetryable: false,
+        responseHeaders: e.headers,
+        responseBody: JSON.stringify(e.payload),
+        metadata: e.metadata,
+      }).toObject()
     case e instanceof ProviderIdleTimeout:
       return new APIError({
         message: e.message,

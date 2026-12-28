@@ -49,7 +49,12 @@ import { buildWebviewHtml, getWebviewFontSize, isCursorHost } from "./utils"
 import { saveImage } from "./kilo-provider/save-image"
 import { handleEditorAction } from "./kilo-provider/editor-actions"
 import { exportTranscript } from "./kilo-provider/export-transcript"
-import { TelemetryEventName, TelemetryProxy, type TelemetryPropertiesProvider, pushTelemetryState } from "./services/telemetry"
+import {
+  TelemetryEventName,
+  TelemetryProxy,
+  type TelemetryPropertiesProvider,
+  pushTelemetryState,
+} from "./services/telemetry"
 import {
   sessionToWebview,
   indexProvidersById,
@@ -191,6 +196,12 @@ import { EXTENSION_ID, GPT_CHAT_BY_API_BASE, GPT_CHAT_BY_PROVIDER_ID } from "./s
 import { fetchNotice } from "./shared/model-notice"
 import { fetchKlepaBalance, fetchKlepaTopUp, resolveKlepaToken } from "./kilo-provider/handlers/gpt-chat-by-balance"
 import type { KlepaTopUpSupply } from "./kilo-provider/handlers/gpt-chat-by-balance"
+import {
+  KLEPA_SUBSCRIPTION_BILLING_URL,
+  KlepaSubscriptionReader,
+} from "./kilo-provider/handlers/gpt-chat-by-subscription"
+import type { KlepaSubscriptionStatus } from "./shared/klepa-subscription"
+import { klepaBillingMode, sessionBillingMode, type KlepaBillingMode } from "./shared/klepa-billing-mode"
 import { configFeatures, serverFeatures } from "./features"
 import { fetchSnapshot } from "./kilo-provider/config-snapshot"
 import { createAutoApproveBridge } from "./kilo-provider/auto-approve"
@@ -285,6 +296,7 @@ type SendWebviewMessage = {
   agentManagerContext?: unknown
   contextDirectory?: unknown
   injectedTitle?: unknown
+  billingMode?: unknown
 }
 type SandboxSupportClient = {
   support: (
@@ -474,8 +486,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   private connectionState: "connecting" | "connected" | "disconnected" | "error" = "connecting"
   private connectionGeneration = 0
   private isWebviewReady = false
-  private readonly extensionVersion =
-    vscode.extensions.getExtension(EXTENSION_ID)?.packageJSON?.version ?? "unknown"
+  private readonly extensionVersion = vscode.extensions.getExtension(EXTENSION_ID)?.packageJSON?.version ?? "unknown"
   private cachedProvidersMessage: { kiloUnavailable: boolean; failures?: ProviderFailure[] } | null = null
   /** Directory the cached provider payload was loaded for, so recovery is keyed to the active project. */
   private cachedProvidersDirectory: string | null = null
@@ -488,6 +499,11 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   private storedProviderKeys: Record<string, StoredProviderKey> = {}
   /** Last token applied by finishGptChatByAuth — повтор deep-link/polling не должен ломать вход. */
   private gptChatByAuthToken: string | undefined
+  private readonly klepaSubscription = new KlepaSubscriptionReader((subscription) => {
+    this.postMessage({ type: "klepaSubscriptionStatus", subscription })
+  })
+  private klepaSubscriptionRequested = false
+  private subscriptionFocusDisposable?: vscode.Disposable
   /** Coalesce provider refreshes — at most one follow-up rerun when a request lands mid-flight. */
   private providersRefresh: Promise<void> | null = null
   private providersQueued = false
@@ -667,6 +683,9 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     this.unsubscribeScope = onAccountScopeChanged(() => {
       this.invalidateDollars()
       this.resetProviders()
+      if (this.klepaSubscriptionRequested && accountScope() !== undefined && accountPhase().kind !== "signed-out") {
+        void this.refreshKlepaSubscriptionStatus()
+      }
       if (this.isWebviewReady && this.connectionState === "connected" && accountScope() !== undefined)
         void this.fetchAndSendProviders()
     })
@@ -817,6 +836,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     this.resetProviders()
     this.postDirectory(directory ?? "")
     this.postMessage({ type: "configBindingExpired", reason: "project-changed" })
+    if (this.klepaSubscriptionRequested) void this.refreshKlepaSubscriptionStatus()
     void this.fetchAndSendProviders()
   }
 
@@ -1475,6 +1495,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
             this.postMessage(mapSSEEventToWebviewMessage(event, event.properties.sessionID))
           }
           this.postMessage({ type: "webviewActiveChanged", active: this.active })
+          this.postMessage({ type: "klepaBillingModes", modes: this.savedBillingModes() })
           this.visibleTaskStreams.clear()
           this.flushPendingKiloModel()
           await this.syncWebviewState("webviewReady")
@@ -1483,6 +1504,13 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           break
         case "sendMessage": {
           await this.sendWebviewMessage(message as SendWebviewMessage)
+          break
+        }
+        case "persistKlepaBillingMode": {
+          if (typeof message.sessionID === "string" && message.sessionID.startsWith("ses_")) {
+            const mode = klepaBillingMode(message.mode)
+            if (mode) await this.persistBillingMode(message.sessionID, mode)
+          }
           break
         }
         case "sendCommand": {
@@ -1566,6 +1594,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         case "logout":
           this.storedProviderKeys = {}
           this.gptChatByAuthToken = undefined
+          this.klepaSubscription.reset()
           await handleLogout(this.authCtx)
           break
         case "setOrganization":
@@ -1609,7 +1638,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         case "cancelAnacondaDesktopRequest":
           break
         case "compact":
-          await this.handleCompact(message.sessionID, message.providerID, message.modelID)
+          await this.handleCompact(message.sessionID, message.providerID, message.modelID, message.billingMode)
           break
         case "requestAgents":
           this.fetchAndSendAgents().catch((e) => console.error("[Kilo New] fetchAndSendAgents failed:", e))
@@ -1836,6 +1865,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       typeof message.contextDirectory === "string" ? message.contextDirectory : undefined,
       feedback?.browserFeedback,
       typeof message.injectedTitle === "string" ? message.injectedTitle : undefined,
+      message.billingMode === "subscription" || message.billingMode === "balance" ? message.billingMode : undefined,
     )
   }
 
@@ -1988,6 +2018,16 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       case "refreshBalance":
         await this.handleRefreshBalance()
         return true
+      case "requestKlepaSubscriptionStatus":
+        await this.refreshKlepaSubscriptionStatus()
+        return true
+      case "openKlepaSubscriptionBilling": {
+        const status = this.getKlepaSubscriptionStatus()
+        if (status.status === "ready" && (status.enabled || status.userState?.isActive)) {
+          await vscode.env.openExternal(vscode.Uri.parse(KLEPA_SUBSCRIPTION_BILLING_URL))
+        }
+        return true
+      }
       case "klepaTopUp":
         if (typeof message.supply === "string") {
           await this.handleKlepaTopUp(message.supply as KlepaTopUpSupply, message.amount as number | undefined)
@@ -2150,12 +2190,14 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         if (changed) {
           this.connectionGeneration++
           this.configBindings.clear()
+          if (state !== "connected") this.klepaSubscription.reset()
         }
         this.connectionState = state
         this.postConnectionState(error)
         if (changed) this.resetCostAlerts()
 
         if (state === "connected") {
+          if (this.klepaSubscriptionRequested) void this.refreshKlepaSubscriptionStatus()
           // A fetch that ran without a usable client set this flag. Fetch again
           // so the model picker does not stay on "No providers".
           if (this.providersRetry) void this.fetchAndSendProviders()
@@ -2304,10 +2346,13 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       this.trackedSessionIds.add(session.id)
 
       // Notify webview of the new session
+      const billingMode = this.getActiveKlepaSubscriptionToken() ? "subscription" : undefined
+      if (billingMode) await this.persistBillingMode(session.id, billingMode)
       this.postMessage({
         type: "sessionCreated",
         projectId: project,
         session: this.sessionToWebview(session),
+        billingMode,
       })
     } catch (error) {
       console.error("[Kilo New] KiloProvider: Failed to create session:", error)
@@ -3021,6 +3066,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
 
   /** Drop all provider rows and stored keys when the project or account scope changes. */
   private resetProviders(): void {
+    this.klepaSubscription.reset()
     this.invalidateProviders(true)
   }
 
@@ -3052,8 +3098,17 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           // Read the provider view for the same directory that keys the retained payload, so a
           // panel with an explicit project reads that project.
           const dir = this.settingsDirectory()
-          const { response, authMethods, authStates, storedKeys, organizationId, ready, unavailable, byokRestricted, policy } =
-            await fetchProviderData(client, dir, false)
+          const {
+            response,
+            authMethods,
+            authStates,
+            storedKeys,
+            organizationId,
+            ready,
+            unavailable,
+            byokRestricted,
+            policy,
+          } = await fetchProviderData(client, dir, false)
           if (
             generation !== this.providersGeneration ||
             client !== this.client ||
@@ -3064,7 +3119,14 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
             generation = this.providersGeneration
             continue
           }
+          const previousKlepaKey =
+            this.storedProviderKeys[GPT_CHAT_BY_PROVIDER_ID]?.key ?? this.storedProviderKeys["gpt-chat-by"]?.key
+          const currentKlepaKey = storedKeys[GPT_CHAT_BY_PROVIDER_ID]?.key ?? storedKeys["gpt-chat-by"]?.key
           this.storedProviderKeys = storedKeys
+          if (previousKlepaKey && previousKlepaKey !== currentKlepaKey) {
+            this.klepaSubscription.reset()
+            if (currentKlepaKey && this.klepaSubscriptionRequested) void this.refreshKlepaSubscriptionStatus()
+          }
           if (!storedKeys[GPT_CHAT_BY_PROVIDER_ID]) this.gptChatByAuthToken = undefined
           const settings = vscode.workspace.getConfiguration("kilo-code.new.model")
           const message = {
@@ -3206,12 +3268,28 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     const metadata =
       msg.metadata && typeof msg.metadata === "object" ? (msg.metadata as Record<string, unknown>) : undefined
     const inputs = msg.inputs && typeof msg.inputs === "object" ? (msg.inputs as Record<string, string>) : undefined
-    if (msg.type === "connectProvider" && key) return connectProviderAction(ctx, rid, pid, key, metadata)
+    const changeAccount = async (action: () => Promise<void>) => {
+      if (pid !== GPT_CHAT_BY_PROVIDER_ID && pid !== "gpt-chat-by") return action()
+      const basis = accountPhaseSnapshot()
+      const post = ctx.postMessage
+      ctx.postMessage = (message) => {
+        if (message && typeof message === "object" && "type" in message && message.type === "providerConnected") {
+          claimFrom(basis)
+        }
+        post(message)
+      }
+      await withAccountTransition(action)
+    }
+    if (msg.type === "connectProvider" && key)
+      return changeAccount(() => connectProviderAction(ctx, rid, pid, key, metadata))
     if (msg.type === "authorizeProviderOAuth") return authorizeOAuthAction(ctx, rid, pid, method, inputs)
     if (msg.type === "completeProviderOAuth") return completeOAuthAction(ctx, rid, pid, method, code)
-    if (msg.type === "disconnectProvider") return disconnectProviderAction(ctx, rid, pid, this.cachedConfigMessage, set)
+    if (msg.type === "disconnectProvider")
+      return changeAccount(() => disconnectProviderAction(ctx, rid, pid, this.cachedConfigMessage, set))
     if (msg.type === "saveCustomProvider" && config)
-      return saveCustomProviderAction(ctx, rid, pid, config, key, keyChanged, this.cachedConfigMessage, set)
+      return changeAccount(() =>
+        saveCustomProviderAction(ctx, rid, pid, config, key, keyChanged, this.cachedConfigMessage, set),
+      )
   }
 
   private async handleFetchCustomProviderModels(msg: Record<string, unknown>): Promise<void> {
@@ -3742,6 +3820,14 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     const previous = this.sessionStatusMap.get(sessionID)
     if ((previous === undefined || previous === "idle") && status.type !== "idle") this.costs.rearm(sessionID)
     this.sessionStatusMap.set(sessionID, status.type)
+    if (
+      status.type === "idle" &&
+      previous !== undefined &&
+      previous !== "idle" &&
+      this.subscriptionTurns.delete(sessionID)
+    ) {
+      void this.refreshKlepaSubscriptionStatus()
+    }
     // Offline sessions reconnect and continue, so keep the owner until the session is idle.
     if (status.type === "idle" && !this.syncedChildSessions.has(sessionID)) {
       this.owners.delete(sessionID)
@@ -4969,6 +5055,17 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   }
 
   private activeModel?: { providerID: string; modelID: string }
+  private readonly subscriptionTurns = new Set<string>()
+
+  private savedBillingModes() {
+    return this.extensionContext?.globalState.get<Record<string, KlepaBillingMode>>("klepa.billingModes", {}) ?? {}
+  }
+
+  private persistBillingMode(sessionID: string, mode: KlepaBillingMode) {
+    const modes = this.savedBillingModes()
+    if (modes[sessionID] === mode) return
+    return this.extensionContext?.globalState.update("klepa.billingModes", { ...modes, [sessionID]: mode })
+  }
 
   private rememberActiveModel(providerID: string, modelID: string): void {
     this.activeModel = { providerID, modelID }
@@ -4993,8 +5090,9 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     contextDirectory?: string,
     browserFeedback?: BrowserFeedbackData,
     injectedTitle?: string,
+    billingMode?: "subscription" | "balance",
   ): Promise<void> {
-    if (providerID && modelID) this.rememberActiveModel(providerID, modelID)
+    if (providerID && modelID && billingMode !== "subscription") this.rememberActiveModel(providerID, modelID)
     if (!this.client) {
       this.postMessage({
         type: "sendMessageFailed",
@@ -5020,6 +5118,8 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       if (sandbox) await sandbox
       const sid = resolved.sid
       const dir = resolved.dir
+      billingMode = sessionBillingMode(billingMode ?? this.savedBillingModes()[sid], true, false, providerID)
+      if (billingMode) await this.persistBillingMode(sid, billingMode)
 
       const parts: Array<TextPartInput | FilePartInput> = []
       if (files) {
@@ -5048,6 +5148,8 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       // Kept outside withRetry so retryable prompt errors keep their backoff.
       // The Integrated Browser does not use Playwright and is not affected.
       await this.connectionService.prepareTools(dir)
+      const billingAccount = billingMode === "subscription" ? await this.subscriptionAccount(dir) : undefined
+      if (billingMode === "subscription") this.subscriptionTurns.add(sid)
       await runWithMessageConfirmation(this.confirmations, messageID, "KiloProvider: Message request", () =>
         this.withRetry(
           () =>
@@ -5059,6 +5161,8 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
               model: providerID && modelID ? { providerID, modelID } : undefined,
               agent,
               variant,
+              billingMode,
+              billingAccount,
               editorContext,
               snapshotInitialization: this.opts.snapshotInitialization,
             }),
@@ -5067,6 +5171,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         ),
       )
     } catch (error) {
+      if (resolved && this.subscriptionTurns.delete(resolved.sid)) void this.refreshKlepaSubscriptionStatus()
       console.error("[Kilo New] KiloProvider: Failed to send message:", error)
       const reason = accountReason(error)
       this.postMessage({
@@ -5123,6 +5228,9 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       if (sandbox && !stopping) await sandbox
       const sid = resolved.sid
       const dir = resolved.dir
+      if (!control && this.savedBillingModes()[sid] === "subscription") {
+        throw new Error("This command is not available in Auto. Switch to Balance to use it.")
+      }
 
       if (messageID) {
         this.connectionService.recordMessageSessionId(messageID, sid)
@@ -5317,7 +5425,26 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   /**
    * Handle compact (context summarization) request from the webview.
    */
-  private async handleCompact(sessionID?: string, providerID?: string, modelID?: string): Promise<void> {
+  private async subscriptionAccount(directory: string | undefined): Promise<string> {
+    const key = this.getActiveKlepaSubscriptionToken()
+    if (
+      !key ||
+      key !== (await this.resolveKlepaSubscriptionToken(directory)) ||
+      key !== this.getActiveKlepaSubscriptionToken()
+    ) {
+      void this.refreshKlepaSubscriptionStatus()
+      throw new Error("Auto subscription could not be verified. Refresh its status or explicitly switch to Balance.")
+    }
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key))
+    return Buffer.from(digest).toString("hex")
+  }
+
+  private async handleCompact(
+    sessionID?: string,
+    providerID?: string,
+    modelID?: string,
+    billingMode?: KlepaBillingMode,
+  ): Promise<void> {
     if (!this.client) {
       this.postMessage({
         type: "error",
@@ -5332,6 +5459,11 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       return
     }
 
+    const subscription = (billingMode ?? this.savedBillingModes()[target]) === "subscription"
+    if (subscription) {
+      providerID = "klepa"
+      modelID = "klepa/auto"
+    }
     if (!providerID || !modelID) {
       console.error("[Kilo New] KiloProvider: No model selected for compact")
       this.postMessage({
@@ -5348,8 +5480,16 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
 
     try {
       const workspaceDir = this.getWorkspaceDirectory(target)
+      const billingAccount = subscription ? await this.subscriptionAccount(workspaceDir) : undefined
       await this.client.session.summarize(
-        { sessionID: target, directory: workspaceDir, providerID, modelID },
+        {
+          sessionID: target,
+          directory: workspaceDir,
+          providerID,
+          modelID,
+          billingMode: subscription ? "subscription" : undefined,
+          billingAccount,
+        },
         { throwOnError: true },
       )
     } catch (error) {
@@ -5358,6 +5498,8 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         type: "error",
         message: getErrorMessage(error) || "Failed to compact session",
       })
+    } finally {
+      if (subscription) void this.refreshKlepaSubscriptionStatus()
     }
   }
 
@@ -5546,11 +5688,22 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   private async finishGptChatByAuth(token: string, source: "browser" | "manual") {
     const client = this.client
     if (!client || this.gptChatByAuthToken === token) return
+    const basis = accountPhaseSnapshot()
     this.gptChatByAuthToken = token
     try {
-      await saveToken(client, token)
-      await this.disposeGlobal()
+      const committed = await withAccountTransition(async () => {
+        await saveToken(client, token)
+        const generation = claimFrom(basis)
+        if (generation === undefined) return undefined
+        await this.disposeGlobal()
+        return generation
+      })
+      if (committed === undefined || !accountCurrent(committed)) {
+        if (this.gptChatByAuthToken === token) this.gptChatByAuthToken = undefined
+        return
+      }
       await this.fetchAndSendProviders()
+      if (!accountCurrent(committed)) return
     } catch (error) {
       // A retry after a failed save is not a duplicate of a completed login.
       if (this.gptChatByAuthToken === token) this.gptChatByAuthToken = undefined
@@ -5558,7 +5711,45 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     }
     if (source === "browser") TelemetryProxy.capture(TelemetryEventName.ACCOUNT_CONNECT_SUCCESS)
     this.postMessage({ type: "authComplete" })
-    await this.handleRefreshBalance()
+    await Promise.all([this.handleRefreshBalance(), this.refreshKlepaSubscriptionStatus()])
+  }
+
+  getKlepaSubscriptionStatus(): KlepaSubscriptionStatus {
+    return this.klepaSubscription.get()
+  }
+
+  private getActiveKlepaSubscriptionToken(): string | undefined {
+    return this.klepaSubscription.getActiveToken()
+  }
+
+  refreshKlepaSubscriptionStatus(): Promise<KlepaSubscriptionStatus> {
+    this.klepaSubscriptionRequested = true
+    this.subscriptionFocusDisposable ??= vscode.window.onDidChangeWindowState(({ focused }) => {
+      if (focused && this.isWebviewReady) void this.refreshKlepaSubscriptionStatus()
+    })
+    const scope = accountScope()
+    if (scope === undefined || accountPhase().kind === "signed-out") {
+      this.klepaSubscription.reset()
+      return Promise.resolve(this.getKlepaSubscriptionStatus())
+    }
+    const client = this.client
+    const directory = this.settingsDirectory()
+    const generation = this.connectionGeneration
+    return this.klepaSubscription.refresh(
+      scope,
+      () => this.resolveKlepaSubscriptionToken(directory),
+      () =>
+        client === this.client &&
+        directory === this.settingsDirectory() &&
+        scope === accountScope() &&
+        generation === this.connectionGeneration,
+    )
+  }
+
+  private async resolveKlepaSubscriptionToken(directory = this.settingsDirectory()): Promise<string | null> {
+    const client = this.client
+    if (!client) throw new Error("Not connected to CLI backend")
+    return resolveKlepaToken(client, {}, directory)
   }
 
   private async handleRefreshBalance() {
@@ -6150,6 +6341,8 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
 
     // Refresh provider and agent lists when the server signals a state disposal
     if (event.type === "global.disposed") {
+      this.klepaSubscription.reset()
+      if (this.klepaSubscriptionRequested) void this.refreshKlepaSubscriptionStatus()
       this.invalidateDollars()
       this.reconcileDisposedSessions()
       void this.reloadAfterAuthChange()
@@ -6926,6 +7119,9 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
    * Does NOT kill the server — that's the connection service's job.
    */
   dispose(): void {
+    this.klepaSubscriptionRequested = false
+    this.subscriptionFocusDisposable?.dispose()
+    this.klepaSubscription.reset()
     this.opts.onHidden?.()
     if (this.opts.focusContext) {
       void vscode.commands.executeCommand("setContext", this.opts.focusContext, false)

@@ -2,6 +2,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 6px 10px;
   border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border, rgba(128, 128, 128, 0.2));
@@ -73,4 +74,30 @@
 .klepa-topup-trigger:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.klepa-account-subscription {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 2px;
+  font-size: var(--kilo-font-size-12);
+}
+
+.klepa-account-subscription-summary {
+  flex: 1 1 auto;
+  color: var(--vscode-descriptionForeground);
+}
+
+.klepa-account-subscription-summary strong {
+  color: var(--vscode-foreground);
+}
+
+.klepa-account-subscription-quota {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--vscode-descriptionForeground);
+  font-variant-numeric: tabular-nums;
 }

@@ -38,6 +38,7 @@ import { makeRuntime } from "../../src/effect/run-service"
 import { remove as cleanup } from "./cleanup"
 import { LayerNode } from "@opencode-ai/core/effect/layer-node"
 import { Provider } from "../../src/provider/provider"
+import * as KlepaBilling from "../../src/kilocode/provider/klepa-billing"
 
 const providerID = ProviderV2.ID.make("test")
 const modelID = ModelV2.ID.make("test-model")
@@ -172,8 +173,15 @@ function reply(text: string, capture?: (input: LLM.StreamInput) => void) {
   }
 }
 
-function fakeRuntime(outputTokenMax?: number, error?: MessageV2.Assistant["error"], empty = false, truncated = false) {
+function fakeRuntime(
+  outputTokenMax?: number,
+  error?: MessageV2.Assistant["error"],
+  empty = false,
+  truncated = false,
+  modelRef = ref,
+) {
   const calls: string[] = []
+  const requests: Pick<LLM.StreamInput, "billing" | "model">[] = []
   const bus = Bus.layer
   const processor = Layer.effect(
     SessionProcessorModule.SessionProcessor.Service,
@@ -191,6 +199,7 @@ function fakeRuntime(outputTokenMax?: number, error?: MessageV2.Assistant["error
             process: Effect.fn("TestSessionProcessor.process")((stream: LLM.StreamInput) =>
               Effect.gen(function* () {
                 calls.push(JSON.stringify(stream.messages))
+                requests.push({ billing: stream.billing, model: stream.model })
                 if (error) {
                   input.assistantMessage.error = error
                   input.assistantMessage.finish = "error"
@@ -226,9 +235,14 @@ function fakeRuntime(outputTokenMax?: number, error?: MessageV2.Assistant["error
     layer: processor,
     deps: [SessionNs.node],
   })
-  const model = ProviderTest.model({ providerID, id: modelID, limit: { context: 10_000, output: 1_000 } })
+  const model = ProviderTest.model({
+    providerID: modelRef.providerID,
+    id: modelRef.modelID,
+    limit: { context: 10_000, output: 1_000 },
+  })
   return {
     calls,
+    requests,
     rt: ManagedRuntime.make(
       LayerNode.compile(
         LayerNode.group([SessionCompaction.node, SessionNs.node, SessionProjector.node, Bus.node, EventV2Bridge.node]),
@@ -249,6 +263,53 @@ function fakeRuntime(outputTokenMax?: number, error?: MessageV2.Assistant["error
     ),
   }
 }
+
+test("manual compaction carries subscription billing into summary requests", async () => {
+  await using tmp = await tmpdir()
+  await provideTestInstance({
+    directory: tmp.path,
+    fn: async () => {
+      const session = await svc.create({})
+      await user(session.id, "Keep this context in the summary.")
+      const auto = { providerID: ProviderV2.ID.make("klepa"), modelID: ModelV2.ID.make(KlepaBilling.autoModel) }
+      const billing = { mode: "subscription", account: "test-account" } as const
+      const { rt, requests } = fakeRuntime(undefined, undefined, false, false, auto)
+      try {
+        await rt.runPromise(
+          SessionCompaction.Service.use((compaction) =>
+            compaction.create({
+              sessionID: session.id,
+              agent: "build",
+              model: auto,
+              auto: false,
+              billing,
+            }),
+          ),
+        )
+        const messages = await svc.messages({ sessionID: session.id })
+        const parent = messages.at(-1)!
+        expect(KlepaBilling.fromParts(parent.parts)).toEqual(billing)
+        await rt.runPromise(
+          SessionCompaction.Service.use((compaction) =>
+            compaction.process({
+              parentID: parent.info.id,
+              messages,
+              sessionID: session.id,
+              auto: false,
+            }),
+          ),
+        )
+        expect(requests.length).toBeGreaterThan(0)
+        for (const request of requests) {
+          expect(request.billing).toEqual(billing)
+          expect(request.model.id).toBe(auto.modelID)
+        }
+      } finally {
+        await rt.dispose()
+      }
+    },
+  })
+})
 
 async function failure(error?: MessageV2.Assistant["error"], empty = false, truncated = false) {
   await using tmp = await tmpdir()

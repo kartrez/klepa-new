@@ -65,6 +65,8 @@ export interface ParsedError {
   statusCode?: number
   code?: string
   message?: string
+  window?: string
+  resetAt?: string
 }
 
 export interface ParsedProviderAuthError {
@@ -82,7 +84,9 @@ export function parseAssistantError(error: AssistantMessage["error"] | null | un
   const statusCode = typeof data.statusCode === "number" ? data.statusCode : undefined
   const message = typeof data.message === "string" ? data.message : undefined
 
-  let code: string | undefined
+  let code = data.metadata?.code
+  let window = data.metadata?.window
+  let resetAt = data.metadata?.reset_at
   if (typeof data.responseBody === "string") {
     try {
       const body = JSON.parse(data.responseBody) as Record<string, unknown>
@@ -92,12 +96,15 @@ export function parseAssistantError(error: AssistantMessage["error"] | null | un
       } else if (typeof body.code === "string") {
         code = body.code
       }
+      const details = bodyError ?? body
+      if (typeof details.window === "string") window = details.window
+      if (typeof details.reset_at === "string") resetAt = details.reset_at
     } catch {
       // responseBody is not valid JSON — ignore
     }
   }
 
-  return { statusCode, code, message }
+  return { statusCode, code, message, ...(window ? { window } : {}), ...(resetAt ? { resetAt } : {}) }
 }
 
 export function parseProviderAuthError(

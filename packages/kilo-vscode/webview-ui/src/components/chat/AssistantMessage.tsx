@@ -286,6 +286,19 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
         ([] as TimelinePart[]),
     ),
   )
+  const servedSubscriptionModel = createMemo(() => {
+    const stored = (data.store.part?.[props.message.id] ?? props.parts ?? []) as SDKPart[]
+    for (const part of [...stored].reverse()) {
+      if (part.type !== "text") continue
+      const meta = part.metadata?.klepaSubscription as
+        | { autoSubscription?: { mode?: unknown; servedModel?: unknown } }
+        | undefined
+      const result = meta?.autoSubscription
+      if (result?.mode === "subscription" && typeof result.servedModel === "string" && result.servedModel.trim()) {
+        return result.servedModel
+      }
+    }
+  })
   return (
     <>
       <For each={parts()}>
@@ -384,12 +397,21 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
           // builds it, which keeps it to one row per settled turn.
           const turnMetaEl = createMemo<JSX.Element | undefined>(() => {
             const timing = props.timing
-            if (!timing) return undefined
+            const model = servedSubscriptionModel()
+            if (!timing && !model) return undefined
             if (part.id !== props.showAssistantCopyPartID) return undefined
             return (
               <span data-component="message-time">
-                {formatClock(timing.completedAt, language.locale())}
-                <Show when={timing.durationMs}>
+                <Show when={model}>
+                  {(value) => (
+                    <span title={value()}>
+                      Auto: {value()}
+                      {timing ? " · " : ""}
+                    </span>
+                  )}
+                </Show>
+                {timing ? formatClock(timing.completedAt, language.locale()) : undefined}
+                <Show when={timing?.durationMs}>
                   {(ms) => <span data-slot="message-time-duration"> · {formatDuration(ms())}</span>}
                 </Show>
               </span>

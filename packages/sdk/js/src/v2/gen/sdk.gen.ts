@@ -4869,6 +4869,8 @@ export class Session2 extends HeyApiClient {
       format?: OutputFormat
       system?: string
       variant?: string
+      billingMode?: "subscription" | "balance"
+      billingAccount?: string
       snapshotInitialization?: "wait"
       editorContext?: {
         directory?: string
@@ -4898,6 +4900,8 @@ export class Session2 extends HeyApiClient {
             { in: "body", key: "format" },
             { in: "body", key: "system" },
             { in: "body", key: "variant" },
+            { in: "body", key: "billingMode" },
+            { in: "body", key: "billingAccount" },
             { in: "body", key: "snapshotInitialization" },
             { in: "body", key: "editorContext" },
             { in: "body", key: "parts" },
@@ -5184,6 +5188,8 @@ export class Session2 extends HeyApiClient {
       providerID: string
       modelID: string
       auto?: boolean
+      billingMode?: "subscription"
+      billingAccount?: string
     },
     options?: Options<never, ThrowOnError>,
   ) {
@@ -5198,6 +5204,8 @@ export class Session2 extends HeyApiClient {
             { in: "body", key: "providerID" },
             { in: "body", key: "modelID" },
             { in: "body", key: "auto" },
+            { in: "body", key: "billingMode" },
+            { in: "body", key: "billingAccount" },
           ],
         },
       ],
@@ -5237,6 +5245,8 @@ export class Session2 extends HeyApiClient {
       format?: OutputFormat
       system?: string
       variant?: string
+      billingMode?: "subscription" | "balance"
+      billingAccount?: string
       snapshotInitialization?: "wait"
       editorContext?: {
         directory?: string
@@ -5266,6 +5276,8 @@ export class Session2 extends HeyApiClient {
             { in: "body", key: "format" },
             { in: "body", key: "system" },
             { in: "body", key: "variant" },
+            { in: "body", key: "billingMode" },
+            { in: "body", key: "billingAccount" },
             { in: "body", key: "snapshotInitialization" },
             { in: "body", key: "editorContext" },
             { in: "body", key: "parts" },

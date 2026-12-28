@@ -1,6 +1,7 @@
 import type { Accessor } from "solid-js"
 import type { ReviewMessageData } from "../../../src/shared/review-comments"
 import type { BrowserFeedbackData } from "../../../src/shared/browser-feedback"
+import type { KlepaBillingMode } from "../../../src/shared/klepa-billing-mode"
 import type {
   AgentInfo,
   ContextUsage,
@@ -35,6 +36,9 @@ export interface SessionContextValue {
   currentSessionID: Accessor<string | undefined>
   currentSession: Accessor<SessionInfo | undefined>
   setCurrentSessionID: (id: string | undefined) => void
+  activeSubscription: Accessor<boolean>
+  billingMode: (id: string | undefined) => KlepaBillingMode | undefined
+  setBillingMode: (id: string | undefined, mode: KlepaBillingMode | undefined) => void
 
   // All sessions (sorted most recent first)
   sessions: Accessor<SessionInfo[]>

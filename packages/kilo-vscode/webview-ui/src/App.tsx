@@ -277,9 +277,7 @@ const AppContent: Component = () => {
   )
   createEffect(() => vscode.postMessage({ type: "sessionActivity", state: activity() }))
   useSessionVisibility(() =>
-    currentView() === "newTask" || currentView() === "subAgentViewer"
-      ? session.currentSessionID()
-      : undefined,
+    currentView() === "newTask" || currentView() === "subAgentViewer" ? session.currentSessionID() : undefined,
   )
 
   const newTask = () => {
@@ -460,7 +458,12 @@ const AppContent: Component = () => {
   return (
     <div class="container">
       <KlepaAuthGate>
-        <KlepaAccountBar />
+        <KlepaAccountBar
+          subscriptionMode={
+            session.billingMode(session.currentSessionID() ?? tabs?.pending() ?? session.draftSessionID()) ===
+            "subscription"
+          }
+        />
         <div class="container-main">
           <Show when={showTopBar}>
             <SidebarTopBar

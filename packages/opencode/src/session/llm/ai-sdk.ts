@@ -8,6 +8,7 @@ import { KiloGeneratedFile } from "@/kilocode/session/generated-file" // kilocod
 import { InvalidToolCallError } from "@/kilocode/session/invalid-tool-call" // kilocode_change
 import { ProviderIdleTimeout, recoveryFrame } from "@/kilocode/provider/stream-recovery" // kilocode_change
 import { ProviderError } from "@/provider/error"
+import * as KlepaBilling from "@/kilocode/provider/klepa-billing" // kilocode_change
 
 type Result = Awaited<ReturnType<typeof streamText>>
 type AISDKEvent = Result["fullStream"] extends AsyncIterable<infer T> ? T : never
@@ -23,6 +24,8 @@ export function adapterState() {
     toolNames: {} as Record<string, string>,
     invalidTools: new Set<string>(), // kilocode_change - вызовы, которые AI SDK отклонил до запуска инструмента
     copilotTotalNanoAiu: undefined as number | undefined,
+    klepaSubscription: undefined as ReturnType<typeof KlepaBilling.confirmation>, // kilocode_change
+    klepaCostByn: undefined as number | undefined, // kilocode_change
     files: [] as KiloGeneratedFile.File[], // kilocode_change - model-generated images for the current step
   }
 }
@@ -88,6 +91,7 @@ export function toLLMEvents(
   state: ReturnType<typeof adapterState>,
   event: AISDKEvent,
   restart?: () => Effect.Effect<void, Error>, // kilocode_change
+  billing?: KlepaBilling.Mode, // kilocode_change
 ): Effect.Effect<ReadonlyArray<LLMEvent>, unknown> {
   switch (event.type) {
     case "start":
@@ -97,10 +101,16 @@ export function toLLMEvents(
       return Effect.succeed([LLMEvent.stepStart({ index: state.step })])
 
     case "finish-step":
+      if (billing === "subscription" && (!state.klepaSubscription || (state.klepaCostByn ?? 0) !== 0))
+        return Effect.fail(KlepaBilling.unconfirmed()) // kilocode_change
       if (event.rawFinishReason === "network_error")
         return Effect.fail(new ProviderError.ResponseStreamError("Provider finish_reason: network_error"))
       return Effect.sync(() => {
         const original = providerMetadata(event.providerMetadata)
+        const autoSubscription = state.klepaSubscription // kilocode_change
+        const costByn = state.klepaCostByn // kilocode_change
+        state.klepaSubscription = undefined // kilocode_change
+        state.klepaCostByn = undefined // kilocode_change
         const metadata =
           state.copilotTotalNanoAiu === undefined
             ? original
@@ -124,7 +134,12 @@ export function toLLMEvents(
             // kilocode_change start
             providerMetadata: KiloGeneratedFile.write(
               KiloResponseMetadata.write(
-                KiloRoutedModel.write(metadata, event.response?.modelId),
+                KiloRoutedModel.write(
+                  autoSubscription
+                    ? { ...metadata, klepa: { autoSubscription, ...(costByn === undefined ? {} : { costByn }) } }
+                    : metadata,
+                  autoSubscription?.servedModel ?? event.response?.modelId,
+                ),
                 event.response?.headers,
               ),
               files,
@@ -171,7 +186,7 @@ export function toLLMEvents(
           LLMEvent.textDelta({ id, text: event.text, providerMetadata: providerMetadata(event.providerMetadata) }),
         ]
       })
-      // kilocode_change end
+    // kilocode_change end
 
     case "text-end":
       return Effect.sync(() => {
@@ -209,7 +224,7 @@ export function toLLMEvents(
           LLMEvent.reasoningDelta({ id, text: event.text, providerMetadata: providerMetadata(event.providerMetadata) }),
         ]
       })
-      // kilocode_change end
+    // kilocode_change end
 
     case "reasoning-end":
       return Effect.sync(() => {
@@ -303,7 +318,7 @@ export function toLLMEvents(
       })
 
     case "error":
-      return Effect.fail(event.error)
+      return Effect.fail((billing ? KlepaBilling.httpError(event.error) : undefined) ?? event.error) // kilocode_change
 
     // kilocode_change start - keep model-generated images; step-finish carries them to the processor
     case "file":
@@ -322,14 +337,27 @@ export function toLLMEvents(
 
     case "raw":
       // kilocode_change start
+      if (billing) {
+        const refusal = KlepaBilling.streamError(event.rawValue)
+        if (refusal) {
+          return Effect.fail(recoveryFrame(event.rawValue) === "timeout" ? new ProviderIdleTimeout() : refusal)
+        }
+        if (billing === "subscription") {
+          state.klepaSubscription = KlepaBilling.confirmation(event.rawValue) ?? state.klepaSubscription
+          state.klepaCostByn = KlepaBilling.costByn(event.rawValue) ?? state.klepaCostByn
+        }
+      }
       if (restart) {
         const frame = recoveryFrame(event.rawValue)
         if (frame === "timeout") return Effect.fail(new ProviderIdleTimeout())
         if (frame === "restart") {
-          if (state.restarted || state.files.length) return Effect.fail(new Error("Не удалось безопасно начать ответ заново."))
+          if (state.restarted || state.files.length)
+            return Effect.fail(new Error("Не удалось безопасно начать ответ заново."))
           return restart().pipe(
             Effect.map(() => {
               state.restarted = true
+              state.klepaSubscription = undefined
+              state.klepaCostByn = undefined
               state.currentTextID = undefined
               state.currentReasoningID = undefined
               return []

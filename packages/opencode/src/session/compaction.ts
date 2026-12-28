@@ -1,6 +1,7 @@
 import { LayerNode } from "@opencode-ai/core/effect/layer-node"
 import { AppNodeBuilder } from "@opencode-ai/core/effect/app-node-builder" // kilocode_change
 import { SessionV1 } from "@opencode-ai/core/v1/session"
+import * as KlepaBilling from "@/kilocode/provider/klepa-billing" // kilocode_change
 import { ConfigV1 } from "@opencode-ai/core/v1/config/config"
 import { Session } from "./session"
 import { SessionID, MessageID, PartID } from "./schema"
@@ -203,6 +204,7 @@ export interface Interface {
     sessionID: SessionID
     agent: string
     model: { providerID: ProviderV2.ID; modelID: ModelV2.ID }
+    billing?: KlepaBilling.Turn // kilocode_change
     auto: boolean
     overflow?: boolean
   }) => Effect.Effect<void>
@@ -383,6 +385,7 @@ const layer = Layer.effect(
         throw new Error(`Compaction parent must be a user message: ${input.parentID}`)
       }
       const userMessage = parent.info
+      const billing = KlepaBilling.fromParts(parent.parts) // kilocode_change
       const compactionPart = parent.parts.find((part): part is SessionV1.CompactionPart => part.type === "compaction")
 
       let messages = input.messages
@@ -425,9 +428,18 @@ const layer = Layer.effect(
       // kilocode_change end
 
       const agent = yield* agents.get("compaction")
-      const model = agent.model
-        ? yield* provider.getModel(agent.model.providerID, agent.model.modelID).pipe(Effect.orDie)
-        : yield* provider.getModel(userMessage.model.providerID, userMessage.model.modelID).pipe(Effect.orDie)
+      // kilocode_change start - use the same billing policy for automatic compaction
+      const model = billing
+        ? yield* provider
+            .getModel(
+              userMessage.model.providerID,
+              billing.mode === "subscription" ? ModelV2.ID.make(KlepaBilling.autoModel) : userMessage.model.modelID,
+            )
+            .pipe(Effect.orDie)
+        : agent.model
+          ? yield* provider.getModel(agent.model.providerID, agent.model.modelID).pipe(Effect.orDie)
+          : yield* provider.getModel(userMessage.model.providerID, userMessage.model.modelID).pipe(Effect.orDie)
+      // kilocode_change end
       const cfg = yield* config.get()
       const history = compactionPart && messages.at(-1)?.info.id === input.parentID ? messages.slice(0, -1) : messages
       const prior = completedCompactions(history)
@@ -519,6 +531,7 @@ const layer = Layer.effect(
         : yield* KiloCompactionPayloadRecovery.process({
             processor,
             user: userMessage,
+            billing,
             agent,
             sessionID: input.sessionID,
             model,
@@ -541,6 +554,7 @@ const layer = Layer.effect(
             processors,
             session,
             user: userMessage,
+            billing,
             agent,
             sessionID: input.sessionID,
             model,
@@ -612,6 +626,7 @@ const layer = Layer.effect(
             processors,
             session,
             user: userMessage,
+            billing,
             agent,
             sessionID: input.sessionID,
             model,
@@ -688,6 +703,15 @@ const layer = Layer.effect(
               model: userMessage.model,
             })
             KiloSessionPromptQueue.retarget(input.sessionID, continueMsg.id) // kilocode_change - expose auto-continue to scope()
+            // kilocode_change start
+            if (billing)
+              yield* session.updatePart({
+                ...KlepaBilling.marker(billing),
+                id: PartID.ascending(),
+                messageID: continueMsg.id,
+                sessionID: input.sessionID,
+              })
+            // kilocode_change end
             const text =
               (input.overflow
                 ? "The previous request exceeded the provider's size limit due to large media attachments. The conversation was compacted and media files were removed from context. If the user was asking about attached images or files, explain that the attachments were too large to process and suggest they try again with smaller or fewer files.\n\n"
@@ -800,6 +824,7 @@ const layer = Layer.effect(
       sessionID: SessionID
       agent: string
       model: { providerID: ProviderV2.ID; modelID: ModelV2.ID }
+      billing?: KlepaBilling.Turn // kilocode_change
       auto: boolean
       overflow?: boolean
     }) {
@@ -811,6 +836,15 @@ const layer = Layer.effect(
         agent: input.agent,
         time: { created: Date.now() },
       })
+      // kilocode_change start
+      if (input.billing)
+        yield* session.updatePart({
+          ...KlepaBilling.marker(input.billing),
+          id: PartID.ascending(),
+          messageID: msg.id,
+          sessionID: msg.sessionID,
+        })
+      // kilocode_change end
       yield* session.updatePart({
         id: PartID.ascending(),
         messageID: msg.id,

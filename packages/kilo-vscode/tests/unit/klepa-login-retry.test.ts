@@ -20,6 +20,7 @@ test("browser login retries failed persistence, suppresses duplicates and never 
     disposeGlobal: async () => {},
     fetchAndSendProviders: async () => {},
     handleRefreshBalance: async () => {},
+    refreshKlepaSubscriptionStatus: async () => ({ status: "signed-out" }),
     postMessage: (event: unknown) => events.push(event),
   })
   const login = vscode.Uri.parse(`vscode://${EXTENSION_ID}${EXTENSION_LOGIN_PATH}?state=fixture&token=test-login-key`)

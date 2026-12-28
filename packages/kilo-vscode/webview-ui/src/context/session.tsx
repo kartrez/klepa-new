@@ -103,6 +103,7 @@ import { continuation } from "./session-continuation"
 import { clearIfOn, createCloudPrune } from "./session-cloud-prune"
 import { isSameSessionTree } from "./model-usage"
 import { createSessionDollars, dollarBreakdown, visibleFamily } from "./session-dollars"
+import { createSessionBilling } from "./session-billing"
 import { createDraftAgentSeed, resolvePromptAgent, resolveScopeAgent } from "./session-agent"
 import { createModelSelector } from "./session-model-selector"
 import { createModelPreferences } from "./session-model-preferences"
@@ -161,6 +162,7 @@ export const SessionProvider: ParentComponent = (props) => {
   }
   const [draftSessionID, setDraftSessionID] = createSignal<string | undefined>()
   const [userClearedSession, setUserClearedSession] = createSignal(false)
+  const billing = createSessionBilling({ vscode, composer: COMPOSER, current: currentSessionID, status: server.klepaSubscription, selected, available, record: recordModelUsage })
 
   // Per-session status map — keyed by sessionID
   const [statusMap, setStatusMap] = createStore<Record<string, SessionStatusInfo>>({})
@@ -949,7 +951,11 @@ export const SessionProvider: ParentComponent = (props) => {
     handleCloudMessage(message)
     switch (message.type) {
       case "sessionCreated":
+        billing.receive(message.session.id, message.billingMode)
         handleSessionCreated(message.session, message.draftID)
+        break
+      case "klepaBillingModes":
+        billing.restore(message.modes)
         break
 
       case "messagesLoaded":
@@ -1112,6 +1118,7 @@ export const SessionProvider: ParentComponent = (props) => {
     releasedTranscripts.delete(session.id)
     freshSessions.add(session.id)
     if (draftID) aborts.move(draftID, session.id)
+    billing.move(draftID, session.id)
     batch(() => {
       setStore("sessions", session.id, session)
 
@@ -2259,8 +2266,8 @@ export const SessionProvider: ParentComponent = (props) => {
 
     const sid = origin === undefined ? currentSessionID() : (origin ?? undefined)
     const selection = providerID && modelID ? { providerID, modelID } : selected(draftID ?? sid)
-    if (!available(selection, draftID ?? sid ?? draftSessionID())) return false
-    recordModelUsage(selection.providerID, selection.modelID)
+    const request = billing.select(draftID ?? sid ?? draftSessionID(), !!sid, selection)
+    if (!request) return false
     const preview = sid?.startsWith("cloud:")
       ? sid.slice("cloud:".length)
       : origin === undefined
@@ -2268,7 +2275,7 @@ export const SessionProvider: ParentComponent = (props) => {
         : null
     if (preview) {
       const scope = draftID ?? sid
-      const settings = submission(scope, selection)
+      const settings = submission(scope, request.model)
       vscode.postMessage({
         type: "importAndSend",
         cloudSessionId: preview,
@@ -2296,7 +2303,8 @@ export const SessionProvider: ParentComponent = (props) => {
         setDraftSessionID(scope)
       }
     }
-    const settings = submission(scope, selection)
+    const settings = submission(scope, request.model)
+    billing.commit(scope, request.billing, !sid && !draftID)
 
     submit({
       type: "sendMessage",
@@ -2307,7 +2315,8 @@ export const SessionProvider: ParentComponent = (props) => {
       providerID: settings.model?.providerID,
       modelID: settings.model?.modelID,
       agent: settings.agent,
-      variant: settings.variant,
+      variant: request.billing === "subscription" ? undefined : settings.variant,
+      billingMode: request.billing,
       files,
       review,
       browserFeedback,
@@ -2336,6 +2345,13 @@ export const SessionProvider: ParentComponent = (props) => {
 
     const sid = origin === undefined ? currentSessionID() : (origin ?? undefined)
     const control = goalControl(command, args)
+    if (
+      !control &&
+      billing.mode(draftID ?? sid ?? draftSessionID(), selected(draftID ?? sid), !!sid) === "subscription"
+    ) {
+      showToast({ variant: "error", title: language.t("klepa.billing.commandUnavailable") })
+      return false
+    }
     // Resolve against the scope the user currently sees; the fresh-UUID draft
     // below does not exist yet, so the no-session composer stands in for it.
     const view = draftID ?? sid ?? COMPOSER
@@ -2465,14 +2481,8 @@ export const SessionProvider: ParentComponent = (props) => {
       return
     }
 
-    const sel = selected()
-    if (!available(sel)) return
-    vscode.postMessage({
-      type: "compact",
-      sessionID,
-      providerID: sel.providerID,
-      modelID: sel.modelID,
-    })
+    const request = billing.compact(sessionID)
+    if (request) vscode.postMessage(request)
   }
 
   function respondToPermission(
@@ -2585,6 +2595,7 @@ export const SessionProvider: ParentComponent = (props) => {
   }
 
   function clearCurrentSession() {
+    billing.save(undefined, undefined)
     agentDrafts.prune(draftSessionID())
     setUserClearedSession(true)
     setCurrentSessionID(undefined)
@@ -3064,6 +3075,9 @@ export const SessionProvider: ParentComponent = (props) => {
     deleteQueuedMessage,
     submit,
     sendMessage,
+    activeSubscription: billing.active,
+    billingMode: billing.mode,
+    setBillingMode: billing.save,
     sendCommand,
     abort,
     compact,

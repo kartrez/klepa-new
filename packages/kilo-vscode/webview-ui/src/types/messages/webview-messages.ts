@@ -17,6 +17,7 @@ import type { RequestSessionBoardMessage, ResetSessionBoardMessage } from "./boa
 import type { Activity } from "../../utils/session-activity"
 import type { PRReactionContent } from "../../../agent-manager/pr/pr-types"
 import type { PRMergeRequest } from "../../../../src/shared/pr-comment-actions"
+import type { KlepaBillingMode } from "../../../../src/shared/klepa-billing-mode"
 
 // ============================================
 // Messages FROM webview TO extension
@@ -33,6 +34,7 @@ export interface SendMessageRequest {
   modelID?: string
   agent?: string
   variant?: string
+  billingMode?: KlepaBillingMode
   files?: FileAttachment[]
   review?: ReviewMessageData
   browserFeedback?: BrowserFeedbackData
@@ -199,6 +201,14 @@ export interface RefreshBalanceRequest {
   type: "refreshBalance"
 }
 
+export interface KlepaSubscriptionStatusRequest {
+  type: "requestKlepaSubscriptionStatus"
+}
+
+export interface OpenKlepaSubscriptionBillingRequest {
+  type: "openKlepaSubscriptionBilling"
+}
+
 export type KlepaTopUpSupply = "API_BALANCE" | "COPI_CODE_SUBSCRIBE" | "COPI_CODE_SUBSCRIBE_YEAR"
 
 export interface KlepaTopUpRequest {
@@ -309,6 +319,7 @@ export interface ModelSelectedMessage {
 export interface CompactRequest {
   type: "compact"
   sessionID: string
+  billingMode?: KlepaBillingMode
   providerID?: string
   modelID?: string
 }
@@ -1819,6 +1830,7 @@ export type WebviewMessage =
   | DocumentCloseMessage
   | DocumentSendCommentsMessage
   | SendMessageRequest
+  | { type: "persistKlepaBillingMode"; sessionID: string; mode: KlepaBillingMode }
   | ResumeSessionRequest
   | AbortRequest
   | RequestBackgroundJobsMessage
@@ -1844,6 +1856,8 @@ export type WebviewMessage =
   | LogoutRequest
   | RefreshProfileRequest
   | RefreshBalanceRequest
+  | KlepaSubscriptionStatusRequest
+  | OpenKlepaSubscriptionBillingRequest
   | KlepaTopUpRequest
   | RequestProviderUsageMessage
   | RefreshProviderUsageMessage

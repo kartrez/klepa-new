@@ -268,6 +268,15 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
   const language = useLanguage()
   const vscode = useVSCode()
   const sid = () => session.currentSessionID() ?? props.pendingSessionID ?? session.draftSessionID() ?? undefined
+  const billing = () => session.billingMode(sid())
+  const billingVisible = () => {
+    const model = session.selected(sid())
+    return (
+      !session.cloudPreviewId() &&
+      (!model || model.providerID === "klepa" || model.providerID === "gpt-chat-by") &&
+      (session.activeSubscription() || billing() === "subscription")
+    )
+  }
   const ctx = () => {
     const id = props.boxId
     if (!id || !id.startsWith("agent-manager:")) return undefined
@@ -811,7 +820,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
   const onCompact = () => {
     if (session.status() === "busy") return
     if (session.messages().length === 0) return
-    if (!session.selected(sid())) return
+    if (billing() !== "subscription" && !session.selected(sid())) return
     session.compact()
   }
   window.addEventListener("compactSession", onCompact)
@@ -1535,7 +1544,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
     }
   }
 
-  const canEnhance = () => !isBusy() && !isDisabled() && !enhancing()
+  const canEnhance = () => billing() !== "subscription" && !isBusy() && !isDisabled() && !enhancing()
 
   const handleOpenMcpSettings = (name: string) => {
     vscode.postMessage({ type: "openSettingsTab", tab: "agentBehaviour", subtab: "mcpServers", focus: name })
@@ -1549,7 +1558,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
   )
 
   const handleEnhance = () => {
-    if (isDisabled() || enhancing() || isBusy()) return
+    if (!canEnhance()) return
     const draft = paste.plainText(text()).trim()
     if (!draft) {
       const description = language.t("prompt.action.enhanceDescription")
@@ -1860,6 +1869,8 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
       const pinned = pinnedRef
       if (!hint || !pinned) return
       const box = getComputedStyle(hint)
+      const billingSwitch = hint.querySelector(".klepa-billing-switch")
+      const toolbarGap = parseFloat(box.columnGap) || 0
       const actions = pinned.parentElement
       const button = actions?.querySelector<HTMLElement>(".prompt-action [data-component='icon-button']")
       const gap = actions ? parseFloat(getComputedStyle(actions).columnGap) || 0 : 0
@@ -1868,7 +1879,8 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
           hint.clientWidth -
           parseFloat(box.paddingLeft) -
           parseFloat(box.paddingRight) -
-          (parseFloat(box.columnGap) || 0),
+          toolbarGap -
+          (billingSwitch ? billingSwitch.getBoundingClientRect().width + toolbarGap : 0),
         pinned: pinned.getBoundingClientRect().width,
         slot: (button?.getBoundingClientRect().width ?? 22) + gap,
         reserve: reserve(hint),
@@ -1877,6 +1889,13 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
     const observer = new ResizeObserver(measure)
     if (hintRef) observer.observe(hintRef)
     if (pinnedRef) observer.observe(pinnedRef)
+    createEffect(() => {
+      const control = billingVisible() && hintRef?.querySelector(".klepa-billing-switch")
+      measure()
+      if (!control) return
+      observer.observe(control)
+      onCleanup(() => observer.unobserve(control))
+    })
     onCleanup(() => observer.disconnect())
   })
   const foldable = createMemo(() => {
@@ -2254,10 +2273,42 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
         </div>
       </div>
       <div class="prompt-input-hint" ref={hintRef}>
+        <Show when={billingVisible()}>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={billing() === "subscription"}
+            aria-label={language.t("klepa.billing.mode.subscription")}
+            title={language.t(
+              billing() === "subscription" ? "klepa.billing.mode.subscription" : "klepa.billing.mode.balance",
+            )}
+            class="klepa-billing-switch"
+            disabled={readonly() || props.blocked?.() || !server.isConnected()}
+            onClick={() => session.setBillingMode(sid(), billing() === "subscription" ? "balance" : "subscription")}
+          >
+            <span class="klepa-billing-switch-track" aria-hidden="true" />
+            <span class="klepa-billing-switch-label">
+              {language.t(
+                billing() === "subscription" ? "klepa.billing.mode.subscription" : "klepa.billing.mode.balance",
+              )}
+            </span>
+          </button>
+        </Show>
         <PromptSelectors
           agent={<ModeSwitcher sessionID={sid} blocked={props.blocked?.() ?? false} hint={modeHint()} />}
-          model={<ModelSelector sessionID={sid} blocked={props.blocked?.() ?? false} />}
-          variant={<ThinkingSelector sessionID={sid} blocked={props.blocked?.() ?? false} />}
+          model={
+            <Show
+              when={billing() === "subscription"}
+              fallback={<ModelSelector sessionID={sid} blocked={props.blocked?.() ?? false} />}
+            >
+              <span class="klepa-billing-auto">Auto</span>
+            </Show>
+          }
+          variant={
+            <Show when={billing() !== "subscription"}>
+              <ThinkingSelector sessionID={sid} blocked={props.blocked?.() ?? false} />
+            </Show>
+          }
         />
         <div class="prompt-input-hint-actions">
           <div class="prompt-action" data-folded={hidden().length === 0 ? "" : undefined}>

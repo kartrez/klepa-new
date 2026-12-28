@@ -29,6 +29,7 @@ import { KiloToolInput } from "@/kilocode/session/tool-input" // kilocode_change
 import { KiloSessionOverflow } from "@/kilocode/session/overflow"
 import { KiloRoutedModel } from "@/kilocode/session/routed-model"
 import { KiloResponseMetadata } from "@/kilocode/session/response-metadata"
+import { BillingError } from "@/kilocode/provider/klepa-billing" // kilocode_change
 import { KiloGeneratedFile } from "@/kilocode/session/generated-file"
 import { KiloReasoningReplay } from "@/kilocode/session/reasoning-replay"
 import { Suggestion } from "@/kilocode/suggestion"
@@ -174,6 +175,7 @@ const layer = Layer.effect(
       const retryParse = (e: unknown) => {
         const error = parse(e)
         if (
+          e instanceof BillingError ||
           streamRestarted ||
           e instanceof ProviderIdleTimeout ||
           e instanceof KiloSessionProcessor.IncompleteResponseError
@@ -696,13 +698,29 @@ const layer = Layer.effect(
               metadata: value.providerMetadata,
             })
             // kilocode_change start
-            const model = KiloRoutedModel.readAuto(value.providerMetadata, {
-              providerID: ctx.model.providerID,
-              modelID: ctx.model.id,
-              selected: ctx.assistantMessage.modelID,
-            })
+            const subscription = value.providerMetadata?.klepa
+            const model = subscription
+              ? KiloRoutedModel.read(value.providerMetadata, ctx.model.providerID)
+              : KiloRoutedModel.readAuto(value.providerMetadata, {
+                  providerID: ctx.model.providerID,
+                  modelID: ctx.model.id,
+                  selected: ctx.assistantMessage.modelID,
+                })
             const generationID = KiloSessionProcessor.generationID(value.providerMetadata)
             const vercelID = KiloResponseMetadata.read(value.providerMetadata)
+            if (subscription) {
+              usage.cost = 0
+              yield* session.updatePart({
+                id: PartID.ascending(),
+                messageID: ctx.assistantMessage.id,
+                sessionID: ctx.sessionID,
+                type: "text",
+                text: "",
+                ignored: true,
+                synthetic: true,
+                metadata: { klepaSubscription: subscription },
+              })
+            }
             // kilocode_change end
             // kilocode_change start - guard against finish-step without start-step:
             // ctx.stepStart is 0 until `start-step` fires, which would feed a

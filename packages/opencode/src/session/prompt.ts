@@ -14,6 +14,9 @@ import { KiloSessionMessageOrder } from "@/kilocode/session/message-order" // ki
 import { KiloSessionPromptQueue } from "@/kilocode/session/prompt-queue" // kilocode_change
 import { KiloSession } from "@/kilocode/session" // kilocode_change
 import { KiloSessionTitle } from "@/kilocode/session/title" // kilocode_change
+import * as KlepaBilling from "@/kilocode/provider/klepa-billing" // kilocode_change
+import { isKlepaProvider } from "@/kilocode/provider/gpt-chat-by" // kilocode_change
+import { Auth } from "@/auth" // kilocode_change
 import { SessionTranscript } from "@/kilocode/session/transcript" // kilocode_change
 import { KiloCostPropagation } from "@/kilocode/session/cost-propagation" // kilocode_change
 import { KiloSessionProcessor } from "@/kilocode/session/processor" // kilocode_change
@@ -204,14 +207,32 @@ export const layer = Layer.effect(
     const events = yield* EventV2Bridge.Service
     const flags = yield* RuntimeFlags.Service
     const database = yield* Database.Service
+    const auth = yield* Auth.Service // kilocode_change
     const cache = Option.getOrUndefined(yield* Effect.serviceOption(RepositoryCache.Service)) // kilocode_change
     const { db } = database
     // kilocode_change start
-    const ops = Effect.fn("SessionPrompt.ops")(function* (sessionID: SessionID) {
+    const ops = Effect.fn("SessionPrompt.ops")(function* (
+      sessionID: SessionID,
+      billing?: KlepaBilling.Turn,
+      selected?: SessionV1.User["model"],
+    ) {
       return {
         cancel: (sessionID: SessionID) => cancel(sessionID),
         resolvePromptParts: (template: string) => resolvePromptParts(template),
-        prompt: GoalPolicy.bind(sessionID, (input) => prompt(input).pipe(Effect.catch(Effect.die))),
+        prompt: GoalPolicy.bind(sessionID, (input) =>
+          Effect.gen(function* () {
+            if (billing?.mode !== "subscription" || !selected)
+              return yield* prompt(input).pipe(Effect.catch(Effect.die))
+            const key = yield* KlepaBilling.credential(auth).pipe(Effect.orDie)
+            return yield* prompt({
+              ...input,
+              billingMode: billing.mode,
+              billingAccount: KlepaBilling.childAccount(billing, sessionID, key),
+              model: { providerID: selected.providerID, modelID: ModelV2.ID.make(KlepaBilling.autoModel) },
+              variant: undefined,
+            }).pipe(Effect.catch(Effect.die))
+          }),
+        ),
       } satisfies TaskPromptOps
     })
     // kilocode_change end
@@ -348,6 +369,11 @@ export const layer = Layer.effect(
       // kilocode_change start - Kilo defers titles and owns the context policy
       const built = KiloSessionTitle.build(input.history)
       if (!built) return
+      if (
+        KlepaBilling.fromParts(input.history.find((message) => message.info.id === built.user.id)?.parts ?? [])
+          ?.mode === "subscription"
+      )
+        return
       // kilocode_change end
 
       const ag = yield* agents.get("title")
@@ -411,7 +437,8 @@ export const layer = Layer.effect(
     }) {
       const { task, model, lastUser, sessionID, session, msgs } = input
       const ctx = yield* InstanceState.context
-      const promptOps = yield* ops(sessionID) // kilocode_change
+      const billing = KlepaBilling.fromParts(msgs.find((message) => message.info.id === lastUser.id)?.parts ?? [])
+      const promptOps = yield* ops(sessionID, billing, lastUser.model) // kilocode_change
       const { task: taskTool } = yield* registry.named()
       const taskModel = task.model ? yield* getModel(task.model.providerID, task.model.modelID, sessionID) : model
       const taskVariant = task.variant ?? lastUser.model.variant // kilocode_change
@@ -638,6 +665,13 @@ export const layer = Layer.effect(
         editorContext: lastUser.editorContext, // kilocode_change — preserve editor context
       }
       yield* sessions.updateMessage(summaryUserMsg)
+      if (billing)
+        yield* sessions.updatePart({
+          ...KlepaBilling.marker(billing),
+          id: PartID.ascending(),
+          messageID: summaryUserMsg.id,
+          sessionID,
+        }) // kilocode_change
       yield* sessions.updatePart({
         id: PartID.ascending(),
         messageID: summaryUserMsg.id,
@@ -890,6 +924,31 @@ export const layer = Layer.effect(
         throw error
       }
       const model = input.model ?? ag.model ?? (yield* currentModel(input.sessionID))
+      // kilocode_change start - bind a turn to the account observed before intake can yield
+      let billing: KlepaBilling.Turn | undefined
+      if (KlepaBilling.embedded()) {
+        if (input.billingMode) {
+          billing = KlepaBilling.bind(
+            input.billingMode,
+            model.providerID,
+            input.sessionID,
+            input.billingMode === "subscription" ? yield* KlepaBilling.credential(auth).pipe(Effect.orDie) : undefined,
+            input.billingAccount,
+          )
+        } else if (isKlepaProvider(model.providerID)) {
+          const previous = yield* sessions
+            .findMessage(
+              input.sessionID,
+              (message) => message.info.role === "user" && !!KlepaBilling.fromParts(message.parts),
+            )
+            .pipe(Effect.orDie)
+          if (Option.isSome(previous)) billing = KlepaBilling.fromParts(previous.value.parts)
+          if (billing?.mode === "subscription") {
+            KlepaBilling.verify(billing, input.sessionID, yield* KlepaBilling.credential(auth).pipe(Effect.orDie))
+          }
+        }
+      }
+      // kilocode_change end
       // kilocode_change start - retain the source session variant across Agent Manager's model-less fork handoff
       const stored = !input.model && !ag.model ? model : undefined
       const same = ag.model && model.providerID === ag.model.providerID && model.modelID === ag.model.modelID
@@ -1444,7 +1503,9 @@ export const layer = Layer.effect(
       )
 
       // kilocode_change - kilo normalizes images inside resolvePart, so there is no separate normalization pass here (unlike upstream)
-      const parts = resolvedParts
+      const parts = billing
+        ? [...resolvedParts, assign({ ...KlepaBilling.marker(billing), messageID: info.id, sessionID: info.sessionID })]
+        : resolvedParts // kilocode_change
 
       const parsed = decodeMessageInfo(info, { errors: "all", propertyOrder: "original" })
       if (Exit.isFailure(parsed)) {
@@ -1475,8 +1536,19 @@ export const layer = Layer.effect(
         yield* sessions.admit(input.sessionID)
         if (ticket && !ticket.current()) return yield* Effect.interrupt
         if (defer) yield* select
-        yield* sessions.updateMessage(info)
-        for (const part of parts) yield* sessions.updatePart(part)
+        if (billing) {
+          // A persisted turn and its billing marker must become visible together.
+          yield* events.publishAll([
+            { definition: SessionV1.Event.MessageUpdated, data: { sessionID: info.sessionID, info } },
+            ...parts.map((part) => ({
+              definition: SessionV1.Event.PartUpdated,
+              data: { sessionID: info.sessionID, part, time: Date.now() },
+            })),
+          ])
+        } else {
+          yield* sessions.updateMessage(info)
+          for (const part of parts) yield* sessions.updatePart(part)
+        }
 
         return { info, parts }
       })
@@ -1636,6 +1708,7 @@ export const layer = Layer.effect(
         // kilocode_change start - select loop state by chronology after retained-tail projection
         const latest = KiloSessionMessageOrder.latest(msgs)
         const { user: lastUser, assistant: lastAssistant, finished: lastFinished, tasks } = latest
+        const billing = KlepaBilling.fromParts(latest.userMessage?.parts ?? [])
         // kilocode_change end
 
         if (input.resume && step === 0 && KiloSessionContinuation.target(msgs) !== input.resume) break // kilocode_change
@@ -1708,7 +1781,11 @@ export const layer = Layer.effect(
 
         step++
 
-        const model = yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID)
+        const model = yield* getModel(
+          lastUser.model.providerID,
+          billing?.mode === "subscription" ? ModelV2.ID.make(KlepaBilling.autoModel) : lastUser.model.modelID,
+          sessionID,
+        ) // kilocode_change
         const task = tasks.pop()
 
         if (task?.type === "subtask") {
@@ -1770,6 +1847,7 @@ export const layer = Layer.effect(
             model: lastUser.model,
             auto: true,
             overflow: false,
+            billing, // kilocode_change
           }) // kilocode_change
           continue
         }
@@ -1829,7 +1907,7 @@ export const layer = Layer.effect(
         const outcome: "break" | "continue" = yield* Effect.gen(function* () {
           const lastUserMsg = msgs.findLast((m) => m.info.role === "user")
           const namedAgentTypes = lastUserMsg?.parts.flatMap((p) => (p.type === "agent" ? [p.name] : [])) ?? [] // kilocode_change
-          const promptOps = yield* ops(sessionID) // kilocode_change
+          const promptOps = yield* ops(sessionID, billing, lastUser.model) // kilocode_change
 
           // kilocode_change start
           const notify = BoardContext.allowed({ session, agent, user: lastUser })
@@ -1850,7 +1928,7 @@ export const layer = Layer.effect(
             namedAgentTypes, // kilocode_change
             messages: msgs,
             promptOps,
-            goalOps: goals, // kilocode_change
+            goalOps: billing?.mode === "subscription" ? undefined : goals, // kilocode_change - autonomous Goals are not subscription chat turns
             memoryCache, // kilocode_change
             notify, // kilocode_change
           }).pipe(
@@ -1938,6 +2016,7 @@ export const layer = Layer.effect(
           const result = yield* handle.process({
             // kilocode_change start - keep Ask/Plan tool filtering hardened against session allows
             user: lastUser,
+            billing,
             agent,
             permission: KiloSessionPrompt.guardPermissions({ agent, session }),
             // kilocode_change end
@@ -2035,6 +2114,7 @@ export const layer = Layer.effect(
                 model: lastUser.model,
                 auto: true,
                 overflow: handle.message.finish ? undefined : handle.compactError?.() !== undefined,
+                billing,
               })
             }
             // kilocode_change end
@@ -2644,6 +2724,10 @@ export const PromptInput = Schema.Struct({
   format: Schema.optional(SessionV1.Format),
   system: Schema.optional(Schema.String),
   variant: Schema.optional(Schema.String),
+  // kilocode_change start - embedded Klepa chat billing fields
+  billingMode: Schema.optional(KlepaBilling.Mode),
+  billingAccount: Schema.optional(Schema.String),
+  // kilocode_change end
   // kilocode_change start - managed product slow-snapshot policy
   snapshotInitialization: Schema.optional(Schema.Literal("wait")).annotate({
     description: "Wait silently if snapshot initialization is slow instead of asking the user.",
@@ -2771,6 +2855,7 @@ export const node = LayerNode.make({
     Session.node,
     Agent.node,
     Provider.node,
+    Auth.node, // kilocode_change
     SessionProcessor.node,
     SessionCompaction.node,
     Plugin.node,

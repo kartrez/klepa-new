@@ -17,6 +17,7 @@ import type {
 import { applyFontSize } from "../font-size"
 import { KLEPA_LOGOUT_EVENT } from "../klepa-auth-events"
 import { GPT_CHAT_BY_PROVIDER_ID } from "../../../src/shared/gpt-chat-by"
+import type { KlepaSubscriptionStatus } from "../../../src/shared/klepa-subscription"
 
 interface ServerContextValue {
   connectionState: Accessor<ConnectionState>
@@ -40,6 +41,8 @@ interface ServerContextValue {
   balance: Accessor<string | null | undefined>
   balanceBusy: Accessor<boolean>
   refreshBalance: () => void
+  klepaSubscription: Accessor<KlepaSubscriptionStatus>
+  refreshKlepaSubscriptionStatus: () => void
   logout: () => void
   /** The CLI verified no prior account; the view must ask the user to approve the account it shows. */
   reconnectConfirm: Accessor<
@@ -257,6 +260,7 @@ export const ServerProvider: ParentComponent = (props) => {
   const [gptAuthed, setGptAuthed] = createSignal(false)
   const [balance, setBalance] = createSignal<string | null | undefined>(undefined)
   const [balanceBusy, setBalanceBusy] = createSignal(false)
+  const [klepaSubscription, setKlepaSubscription] = createSignal<KlepaSubscriptionStatus>({ status: "signed-out" })
   const [reconnectConfirm, setReconnectConfirm] = createSignal<
     { attemptID: string; account?: { email: string; name?: string }; displayName?: string; error?: string } | undefined
   >()
@@ -291,6 +295,11 @@ export const ServerProvider: ParentComponent = (props) => {
   }
   const gitSub = vscode.onMessage((m: ExtensionMessage) => {
     if (m.type === "gitStatus") setGitInstalled(m.repo)
+  })
+
+  const subscriptionSub = vscode.onMessage((m: ExtensionMessage) => {
+    if (m.type === "klepaSubscriptionStatus") setKlepaSubscription(m.subscription)
+    if (m.type === "authLoggedOut") setKlepaSubscription({ status: "signed-out" })
   })
 
   const fontSub = vscode.onMessage((m: ExtensionMessage) => {
@@ -374,6 +383,7 @@ export const ServerProvider: ParentComponent = (props) => {
     onCleanup(() => {
       clearTimeout(successTimer)
       gitSub()
+      subscriptionSub()
       fontSub()
       usageSub()
       unsubscribe()
@@ -415,6 +425,7 @@ export const ServerProvider: ParentComponent = (props) => {
     setGptAuthed(false)
     setBalance(undefined)
     setBalanceBusy(false)
+    setKlepaSubscription({ status: "signed-out" })
     window.dispatchEvent(new CustomEvent(KLEPA_LOGOUT_EVENT))
     vscode.postMessage({ type: "logout" })
   }
@@ -471,6 +482,8 @@ export const ServerProvider: ParentComponent = (props) => {
     balance,
     balanceBusy,
     refreshBalance,
+    klepaSubscription,
+    refreshKlepaSubscriptionStatus: () => vscode.postMessage({ type: "requestKlepaSubscriptionStatus" }),
     logout,
     reconnectConfirm,
     startReconnect,

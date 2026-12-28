@@ -73,7 +73,7 @@ export default [
     // the global limit. Pinned to the file's current size, so growth is a
     // deliberate edit here; shrink it when logic moves out, do not raise it
     // for convenience.
-    rules: { complexity: ["error", 31], "max-lines": ["error", 3133] },
+    rules: { complexity: ["error", 31], "max-lines": ["error", 3150] },
   },
   {
     files: ["src/agent-manager/WorktreeManager.ts", "webview-ui/src/components/chat/QuestionDock.tsx"],

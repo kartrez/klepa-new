@@ -85,6 +85,7 @@ export namespace KiloCompactionChunks {
 
   type Input = Deps & {
     user: MessageV2.User
+    billing?: import("@/kilocode/provider/klepa-billing").Turn
     agent: Agent.Info
     sessionID: SessionID
     model: Provider.Model
@@ -303,6 +304,7 @@ export namespace KiloCompactionChunks {
       const out = yield* Effect.gen(function* () {
         const result = yield* worker.process({
           user: input.user,
+          billing: input.billing,
           agent,
           sessionID: input.sessionID,
           tools: {},

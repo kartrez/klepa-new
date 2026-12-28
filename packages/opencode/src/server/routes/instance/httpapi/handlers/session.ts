@@ -51,6 +51,12 @@ import {
 import { InvalidRequestError, PermissionNotFoundError } from "../errors" // kilocode_change - InvalidRequestError carries a readable message for rejected attachments
 import * as SessionError from "./session-errors"
 import { AccountContextError } from "@/kilocode/permission/account-context-wire" // kilocode_change
+import { BillingError } from "@/kilocode/provider/klepa-billing" // kilocode_change
+import * as KlepaBilling from "@/kilocode/provider/klepa-billing" // kilocode_change
+import { Auth } from "@/auth" // kilocode_change
+import { ModelV2 } from "@opencode-ai/core/model" // kilocode_change
+import { GPT_CHAT_BY_PROVIDER_ID } from "@/kilocode/provider/gpt-chat-by" // kilocode_change
+import { ProviderV2 } from "@opencode-ai/core/provider" // kilocode_change
 
 const tryParseJson = (text: string) =>
   Effect.try({
@@ -65,6 +71,7 @@ export const sessionHandlers = HttpApiBuilder.group(InstanceHttpApi, "session", 
     const promptSvc = yield* SessionPrompt.Service
     const revertSvc = yield* SessionRevert.Service
     const compactSvc = yield* SessionCompaction.Service
+    const auth = yield* Auth.Service // kilocode_change
     const runState = yield* SessionRunState.Service
     const agentSvc = yield* Agent.Service
     const permissionSvc = yield* Permission.Service
@@ -307,6 +314,17 @@ export const sessionHandlers = HttpApiBuilder.group(InstanceHttpApi, "session", 
     }) {
       // kilocode_change start
       const info = yield* requireSession(ctx.params.sessionID)
+      const { providerID, modelID, billingMode, billingAccount } = ctx.payload
+      let billing: KlepaBilling.Turn | undefined
+      if (billingMode || billingAccount !== undefined) {
+        if (!KlepaBilling.embedded() || !billingMode || !billingAccount) return yield* new HttpApiError.BadRequest({})
+        const key = yield* KlepaBilling.credential(auth).pipe(Effect.orDie)
+        billing = yield* Effect.try({
+          try: () => KlepaBilling.bind(billingMode, providerID, ctx.params.sessionID, key, billingAccount),
+          catch: () => new HttpApiError.BadRequest({}),
+        })
+        if (!billing) return yield* new HttpApiError.BadRequest({})
+      }
       const ticket = yield* promptSvc.checkpoint(ctx.params.sessionID)
       yield* session.admit(ctx.params.sessionID)
       if (!ticket.current()) return false
@@ -321,9 +339,10 @@ export const sessionHandlers = HttpApiBuilder.group(InstanceHttpApi, "session", 
         sessionID: ctx.params.sessionID,
         agent: currentAgent,
         model: {
-          providerID: ctx.payload.providerID,
-          modelID: ctx.payload.modelID,
+          providerID,
+          modelID: billing ? ModelV2.ID.make(KlepaBilling.autoModel) : modelID,
         },
+        billing, // kilocode_change
         auto: ctx.payload.auto ?? false,
       })
       yield* promptSvc.loop({ sessionID: ctx.params.sessionID }, ticket) // kilocode_change
@@ -406,14 +425,17 @@ export const sessionHandlers = HttpApiBuilder.group(InstanceHttpApi, "session", 
                   : undefined
               yield* events.publish(Session.Event.Error, {
                 sessionID: ctx.params.sessionID,
-                error: busy
-                  ? new NamedError.Unknown({ message: busyMessage }).toObject()
-                  : new NamedError.Unknown({
-                      message:
-                        error instanceof AccountContextError
-                          ? error.message
-                          : (imageError?.message ?? Cause.pretty(cause)),
-                    }).toObject(),
+                error:
+                  error instanceof BillingError
+                    ? MessageV2.fromError(error, { providerID: ProviderV2.ID.make(GPT_CHAT_BY_PROVIDER_ID) })
+                    : busy
+                      ? new NamedError.Unknown({ message: busyMessage }).toObject()
+                      : new NamedError.Unknown({
+                          message:
+                            error instanceof AccountContextError
+                              ? error.message
+                              : (imageError?.message ?? Cause.pretty(cause)),
+                        }).toObject(),
               })
               // kilocode_change end
             })

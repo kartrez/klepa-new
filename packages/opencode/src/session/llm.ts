@@ -50,6 +50,7 @@ import { Identity } from "@kilocode/kilo-telemetry"
 import { EffectBridge } from "@/effect/bridge"
 import { RuntimeFlags } from "@/effect/runtime-flags"
 import { klepaResponse } from "@/kilocode/provider/klepa-response" // kilocode_change
+import * as KlepaBilling from "@/kilocode/provider/klepa-billing" // kilocode_change
 import { isKlepaProvider } from "@/kilocode/provider/gpt-chat-by" // kilocode_change
 import { LLMAISDK } from "./llm/ai-sdk"
 import { LLMNativeRuntime } from "./llm/native-runtime"
@@ -73,6 +74,7 @@ export type StreamInput = {
   retries?: number
   toolChoice?: "auto" | "required" | "none"
   onStreamRestart?: () => Effect.Effect<void, Error> // kilocode_change
+  billing?: KlepaBilling.Turn // kilocode_change
   preflight?: boolean // kilocode_change - enable proactive threshold compaction for normal session turns
   reportedContextTokens?: number // kilocode_change - provider-reported context size from the last finished turn, source of truth for the output cap
 }
@@ -195,15 +197,29 @@ const live: Layer.Layer<
         mode: input.agent.mode,
       })
 
+      // kilocode_change start - explicit billing uses a dedicated, authenticated gateway transport
+      const billing = input.billing
+      const bridge = yield* EffectBridge.make()
       const [language, cfg, item, info] = yield* Effect.all(
         [
-          provider.getLanguage(input.model),
+          billing
+            ? Effect.sync(() =>
+                KlepaBilling.language({
+                  turn: billing,
+                  session: input.sessionID,
+                  provider: input.model.providerID,
+                  model: input.model.api.id,
+                  readKey: () => bridge.promise(KlepaBilling.credential(auth)),
+                }),
+              )
+            : provider.getLanguage(input.model),
           config.get(),
           provider.getProvider(input.model.providerID),
           auth.get(input.model.providerID),
         ],
         { concurrency: "unbounded" },
       )
+      // kilocode_change end
       const isWorkflow = language instanceof GitLabWorkflowLanguageModel
       const base = yield* LLMRequestPrep.prepare({
         ...input,
@@ -260,7 +276,6 @@ const live: Layer.Layer<
       // Wire up toolExecutor for DWS workflow models so that tool calls
       // from the workflow service are executed via opencode's tool system
       // and results sent back over the WebSocket.
-      const bridge = yield* EffectBridge.make()
       if (language instanceof GitLabWorkflowLanguageModel) {
         const workflowModel = language as GitLabWorkflowLanguageModel & {
           sessionID?: string
@@ -397,7 +412,8 @@ const live: Layer.Layer<
 
       // Runtime seam: native is an opt-in adapter over @opencode-ai/llm. It
       // either returns a ready LLMEvent stream or a concrete fallback reason.
-      if (flags.experimentalNativeLlm && input.model.providerID !== "kilo") { // kilocode_change
+      if (!billing && flags.experimentalNativeLlm && input.model.providerID !== "kilo") {
+        // kilocode_change
         const native = LLMNativeRuntime.stream({
           model: input.model,
           provider: item,
@@ -466,7 +482,8 @@ const live: Layer.Layer<
       // Default runtime path: AI SDK owns provider execution and tool dispatch;
       // LLMAISDK.toLLMEvents below normalizes fullStream parts for the processor.
       // kilocode_change start
-      const klepa = isKlepaProvider(input.model.providerID) && input.model.api.npm === "@ai-sdk/openai-compatible"
+      const klepa =
+        !!billing || (isKlepaProvider(input.model.providerID) && input.model.api.npm === "@ai-sdk/openai-compatible")
       const onStreamRestart = klepa ? input.onStreamRestart : undefined
       // kilocode_change end
       const result = streamText({
@@ -484,7 +501,7 @@ const live: Layer.Layer<
           )
         },
         // Copilot returns the authoritative billed amount only in provider-specific response fields.
-        includeRawChunks: !!onStreamRestart || input.model.providerID.includes("github-copilot"), // kilocode_change
+        includeRawChunks: !!billing || !!onStreamRestart || input.model.providerID.includes("github-copilot"), // kilocode_change
         async experimental_repairToolCall(failed) {
           const lower = failed.toolCall.toolName.trim().toLowerCase() // kilocode_change
           if (lower !== failed.toolCall.toolName && prepared.tools[lower]) {
@@ -519,7 +536,7 @@ const live: Layer.Layer<
         abortSignal: input.abort,
         ...KiloLLM.timeout({ options: prepared.params.options, fallback: item.options, log: l }), // kilocode_change
         headers: prepared.headers,
-        maxRetries: input.retries ?? 0,
+        maxRetries: billing ? 0 : (input.retries ?? 0), // kilocode_change - keep gateway refusals intact
         allowSystemInMessages: true, // kilocode_change - system prompts are trusted and intentionally included in messages
         messages: prepared.messages,
         model: wrapLanguageModel({
@@ -581,7 +598,7 @@ const live: Layer.Layer<
             const stamp = (event: LLMEvent) => (routing.current ? KiloRoutedModel.stamp(event, routing.current) : event)
             const mark = (events: Stream.Stream<LLMEvent, unknown>): Stream.Stream<LLMEvent, unknown> =>
               events.pipe(Stream.map(stamp))
-            const routed = yield* route(input)
+            const routed = input.billing ? undefined : yield* route(input)
             if (routed) routing.current = { providerID: routed.model.providerID, modelID: routed.model.id }
             const request: StreamInput = routed
               ? {
@@ -604,7 +621,9 @@ const live: Layer.Layer<
             return Stream.fromAsyncIterable(result.result.fullStream, (e) =>
               e instanceof Error ? e : new Error(String(e)),
             ).pipe(
-              Stream.mapEffect((event) => LLMAISDK.toLLMEvents(state, event, result.onStreamRestart)), // kilocode_change
+              Stream.mapEffect((event) =>
+                LLMAISDK.toLLMEvents(state, event, result.onStreamRestart, input.billing?.mode),
+              ), // kilocode_change
               // kilocode_change start - emit structural diagnostics when the AI SDK
               // rejects the assembled ModelMessage[] before dispatch (#13185)
               Stream.tapError((e) =>

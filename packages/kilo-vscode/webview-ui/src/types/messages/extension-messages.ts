@@ -22,6 +22,7 @@ import type { AnacondaDesktopExtensionMessage } from "../../../../src/shared/ana
 import type { BrowserFeedbackData, BrowserReference } from "../../../../src/shared/browser-feedback"
 import type { BrowserCursor, BrowserFrame } from "../../../../src/shared/browser-stream"
 import type { CodeContext } from "../../../../src/shared/code-context"
+import type { KlepaSubscriptionStatus } from "../../../../src/shared/klepa-subscription"
 import type { PRMergeResult, PRReviewResult } from "../../../../src/shared/pr-comment-actions"
 
 export type { BrowserReference } from "../../../../src/shared/browser-feedback"
@@ -237,6 +238,7 @@ export interface TodoUpdatedMessage {
 
 export interface SessionCreatedMessage {
   type: "sessionCreated"
+  billingMode?: "subscription" | "balance"
   projectId?: string
   session: SessionInfo
   draftID?: string
@@ -490,6 +492,11 @@ export interface BalanceDataMessage {
   type: "balanceData"
   balance: string | null
   error?: string
+}
+
+export interface KlepaSubscriptionStatusMessage {
+  type: "klepaSubscriptionStatus"
+  subscription: KlepaSubscriptionStatus
 }
 
 /**
@@ -1961,6 +1968,7 @@ export interface AgentManagerBrowserDevtoolsMessage {
 }
 
 export type ExtensionMessage =
+  | { type: "klepaBillingModes"; modes: Record<string, "subscription" | "balance"> }
   | {
       type: "agentManager.resolveCommentResult" | "agentManager.unresolveCommentResult"
       projectId?: string
@@ -2025,6 +2033,7 @@ export type ExtensionMessage =
   | ActionMessage
   | ProfileDataMessage
   | BalanceDataMessage
+  | KlepaSubscriptionStatusMessage
   | ProfileStatusMessage
   | OrganizationSwitchResultMessage
   | OrganizationSwitchChallengeMessage

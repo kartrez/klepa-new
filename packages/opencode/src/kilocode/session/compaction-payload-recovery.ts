@@ -53,6 +53,7 @@ export namespace KiloCompactionPayloadRecovery {
   export function process(input: {
     processor: SessionProcessor.Handle
     user: MessageV2.User
+    billing?: import("@/kilocode/provider/klepa-billing").Turn
     agent: Agent.Info
     sessionID: SessionID
     model: Provider.Model
@@ -71,6 +72,7 @@ export namespace KiloCompactionPayloadRecovery {
     const run = Effect.fn("KiloCompactionPayloadRecovery.process")(function* (text: string) {
       return yield* input.processor.process({
         user: input.user,
+        billing: input.billing,
         agent: input.agent,
         sessionID: input.sessionID,
         tools: {},
