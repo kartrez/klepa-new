@@ -169,15 +169,21 @@ export const EditTool = Tool.define(
               const desiredBom = source.bom || next.bom
               contentNew = next.text
 
+              // kilocode_change start - an LF-only file needs one patch for both the preview and the file diff
+              const preview = contentNew
+              cachedFilediff = buildFileDiff(filePath, contentOld, contentNew)
+              const shared =
+                contentOld.includes("\r\n") || contentNew.includes("\r\n") ? undefined : cachedFilediff.patch
               diff = trimDiff(
-                createTwoFilesPatch(
-                  filePath,
-                  filePath,
-                  normalizeLineEndings(contentOld),
-                  normalizeLineEndings(contentNew),
-                ),
+                shared ||
+                  createTwoFilesPatch(
+                    filePath,
+                    filePath,
+                    normalizeLineEndings(contentOld),
+                    normalizeLineEndings(contentNew),
+                  ),
               )
-              cachedFilediff = buildFileDiff(filePath, contentOld, contentNew) // kilocode_change
+              // kilocode_change end
               yield* ctx.ask({
                 permission: "edit",
                 patterns: [path.relative(instance.worktree, filePath)],
@@ -198,14 +204,17 @@ export const EditTool = Tool.define(
                 file: filePath,
                 event: "change",
               })
-              diff = trimDiff(
-                createTwoFilesPatch(
-                  filePath,
-                  filePath,
-                  normalizeLineEndings(contentOld),
-                  normalizeLineEndings(contentNew),
-                ),
-              )
+              // kilocode_change start - the preview still describes the file unless a formatter changed it
+              if (contentNew !== preview)
+                diff = trimDiff(
+                  createTwoFilesPatch(
+                    filePath,
+                    filePath,
+                    normalizeLineEndings(contentOld),
+                    normalizeLineEndings(contentNew),
+                  ),
+                )
+              // kilocode_change end
             }).pipe(Effect.orDie),
           )
 
