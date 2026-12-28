@@ -5,4 +5,6 @@ export const dict = {
   "server.startupTimeout": "Server startup timeout after {{seconds}} seconds",
   "remote.connected": "Klepa Remote: Connected",
   "remote.connecting": "Klepa Remote: Connecting\u2026",
+  "server.movedToV2": "You've moved to v2, please update",
+  "server.movedToV2.restore": "Open restore steps",
 } as const

@@ -12,7 +12,7 @@ import {
 import { GPT_CHAT_BY_API_BASE, GPT_CHAT_BY_PROVIDER_ID } from "./shared/gpt-chat-by"
 import { isCustomProviderPackage, KILO_AUTO, KILO_PROVIDER_ID, parseModelString } from "./shared/provider-model"
 import { configFeatures, serverFeatures } from "./features"
-import { byok, byokError, byokUnavailable, readPolicy } from "./kilo-provider/managed-policy"
+import { byok, byokError, byokUnavailable, policySummary, readPolicy } from "./kilo-provider/managed-policy"
 import { fetchOpenAIModels, FetchModelsError } from "./shared/fetch-models"
 
 /**
@@ -135,6 +135,7 @@ export async function fetchProviderData(client: KiloClient, dir: string, include
     ready: isProviderCatalogReady(includeKilo, kiloAuth),
     unavailable: catalogUnavailable(response.failed, all, organizationId),
     byokRestricted: restriction === "unavailable" ? undefined : restriction === "restricted",
+    policy: policySummary(policy),
   }
 }
 

@@ -23,9 +23,11 @@ import { ConfigCommand as ConfigCLICommand } from "../../src/cli/cmd/config"
 import { PluginCommand } from "../../src/cli/cmd/plug"
 import { DbCommand } from "../../src/cli/cmd/db"
 import { HelpCommand } from "../../src/kilocode/help-command"
+import { KiloAccountCommand } from "../../src/kilocode/cli/cmd/account"
 import { ProfileCommand } from "../../src/kilocode/cli/cmd/profile"
 import { DaemonCommand } from "../../src/kilocode/cli/cmd/daemon"
 import { KiloConsoleCommand } from "../../src/kilocode/cli/cmd/console"
+import { CloudCommand } from "../../src/kilocode/cli/cmd/cloud"
 
 // Stand-in for TuiThreadCommand — the real one imports @opentui/solid which
 // doesn't resolve in the test environment. Only command/describe matter here.
@@ -72,9 +74,11 @@ const commands = [
   DbCommand,
   ConfigCLICommand,
   PluginCommand,
+  KiloAccountCommand,
   ProfileCommand,
   DaemonCommand,
   KiloConsoleCommand,
+  CloudCommand,
   HelpCommand,
   CompletionStub,
 ] as any[]
@@ -147,6 +151,36 @@ describe("kilo help <command>", () => {
   })
 })
 
+describe("kilo cloud help", () => {
+  async function parser() {
+    const cli = yargs([])
+      .scriptName("kilo cloud")
+      .exitProcess(false)
+      .help()
+      .fail((msg, err) => {
+        throw err ?? new Error(msg)
+      })
+    if (typeof CloudCommand.builder !== "function") throw new Error("cloud command builder is missing")
+    return await CloudCommand.builder(cli)
+  }
+
+  test("requires a subcommand and exposes only the public Cloud Agent operations", async () => {
+    const bare = await parser()
+    await expect(Promise.resolve().then(() => bare.parseAsync([]))).rejects.toThrow()
+
+    const help = await (await parser()).getHelp()
+    const names = [...help.matchAll(/^\s*kilo cloud ([a-z][a-z-]*)\b/gm)].map((match) => match[1])
+    expect([...new Set(names)].sort()).toEqual(["result", "send", "start", "status"])
+  })
+
+  test("documents start prompt stdin and the optional exact message lookup", async () => {
+    const output = await generateHelp({ command: "cloud", format: "md", commands })
+    expect(output).toContain("kilo cloud start")
+    expect(output).toContain("--prompt-stdin")
+    expect(output).toContain("--message-id")
+  })
+})
+
 describe("edge cases", () => {
   test("output contains no ANSI escape sequences", async () => {
     const output = await generateHelp({ all: true, format: "md", commands })
@@ -166,7 +200,7 @@ describe("generateCommandTable", () => {
 
   test("contains rows for known commands", async () => {
     const output = await generateCommandTable({ commands })
-    for (const name of ["run", "auth", "debug", "mcp"]) {
+    for (const name of ["run", "auth", "account", "debug", "mcp"]) {
       expect(output).toContain(`kilo ${name}`)
     }
   })

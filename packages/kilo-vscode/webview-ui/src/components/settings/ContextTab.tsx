@@ -6,6 +6,7 @@ import { Card } from "@kilocode/kilo-ui/card"
 import { useConfig } from "../../context/config"
 import { useLanguage } from "../../context/language"
 import SettingsRow from "./SettingsRow"
+import { SettingsNotice } from "./SettingsNotice"
 import PatternList from "./PatternList"
 
 const ContextTab: Component<{ onNavigateToModels?: () => void }> = (props) => {

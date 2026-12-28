@@ -27,7 +27,7 @@ import {
 import { Identity } from "@kilocode/kilo-telemetry"
 import { KiloSession } from "@/kilocode/session"
 import { isKlepaProvider, klepaTrafficHeaders, KLEPA_TRAFFIC_SOURCE } from "@/kilocode/provider/gpt-chat-by" // kilocode_change
-import { stripInternalOptions } from "@/kilocode/agent/options"
+import { stripInternalModelOptions, stripInternalOptions } from "@/kilocode/agent/options" // kilocode_change
 import { KilocodeSystemPrompt } from "@/kilocode/system-prompt"
 import { KiloLLM } from "@/kilocode/session/llm"
 // kilocode_change end
@@ -107,10 +107,11 @@ export const prepare = Effect.fn("LLMRequestPrep.prepare")(function* (input: Pre
         sessionID: input.sessionID,
         providerOptions: input.provider.options,
       })
-  // kilocode_change start - drop Kilo-internal agent metadata (id/displayName/source)
+  // kilocode_change start - drop Kilo-internal agent & model UI metadata
   // so it never leaks into providerOptions and gets rejected by strict providers
+  const modelOptions = stripInternalModelOptions(input.model.options)
   const agentOptions = stripInternalOptions(input.agent.options)
-  const options = mergeOptions(mergeOptions(mergeOptions(base, input.model.options), agentOptions), variant)
+  const options = mergeOptions(mergeOptions(mergeOptions(base, modelOptions), agentOptions), variant)
   // kilocode_change end
   if (
     input.model.api.npm === "@ai-sdk/azure" &&

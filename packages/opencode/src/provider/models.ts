@@ -22,9 +22,10 @@ export type CatalogModelStatus = Core.CatalogModelStatus
 
 export type Member =
   | { status: "personal" }
-  | { status: "unavailable"; message?: string }
+  | { status: "unavailable"; message?: string; failure?: UtsGateway.CatalogFailure }
   | { status: "member"; scope: string; stamp: string; models: Provider["models"] }
   | UtsGateway.ManagedCatalog
+  | UtsGateway.AnonymousCatalog
 
 export interface Interface extends Core.Interface {
   readonly get: (scoped?: Member) => ReturnType<Core.Interface["get"]>

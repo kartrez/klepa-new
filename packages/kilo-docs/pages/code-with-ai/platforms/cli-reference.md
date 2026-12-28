@@ -675,6 +675,89 @@ Options:
   --refresh  refresh the models cache from models.dev  [boolean]
 ```
 
+## kilo account
+
+```
+manage Kilo account sign-in and organizations
+
+Commands:
+  kilo account login                     sign in to your Kilo account
+  kilo account select-organization <id>  select a Kilo organization or personal account
+  kilo account personal                  switch to your Kilo personal account
+  kilo account status                    show Kilo account sign-in and organization status
+  kilo account profile                   print Kilo account profile JSON
+  kilo account logout                    sign out of your Kilo account
+
+Options:
+  --help     Show help  [boolean]
+  --version  Show version number  [boolean]
+```
+
+### kilo account login
+
+```
+sign in to your Kilo account
+
+Options:
+  --help     Show help  [boolean]
+  --version  Show version number  [boolean]
+  --device   use device code flow  [boolean]
+```
+
+### kilo account select-organization
+
+```
+select a Kilo organization or personal account
+
+Positionals:
+  id  organization UUID or `personal`  [string]
+
+Options:
+  --help     Show help  [boolean]
+  --version  Show version number  [boolean]
+  --device   use device code flow  [boolean]
+```
+
+### kilo account personal
+
+```
+switch to your Kilo personal account
+
+Options:
+  --help     Show help  [boolean]
+  --version  Show version number  [boolean]
+```
+
+### kilo account status
+
+```
+show Kilo account sign-in and organization status
+
+Options:
+  --help     Show help  [boolean]
+  --version  Show version number  [boolean]
+```
+
+### kilo account profile
+
+```
+print Kilo account profile JSON
+
+Options:
+  --help     Show help  [boolean]
+  --version  Show version number  [boolean]
+```
+
+### kilo account logout
+
+```
+sign out of your Kilo account
+
+Options:
+  --help     Show help  [boolean]
+  --version  Show version number  [boolean]
+```
+
 ## kilo roll-call
 
 ```
@@ -1097,6 +1180,78 @@ Options:
   --json     print daemon details as JSON  [boolean]
 ```
 
+## kilo cloud
+
+```
+run Cloud Agent tasks
+
+Commands:
+  kilo cloud start   start a Cloud Agent task
+  kilo cloud send    send a follow-up prompt to a Cloud Agent task
+  kilo cloud status  show Cloud Agent task status
+  kilo cloud result  show a Cloud Agent task result
+
+Options:
+  --help     Show help  [boolean]
+  --version  Show version number  [boolean]
+```
+
+### kilo cloud start
+
+```
+start a Cloud Agent task
+
+Options:
+  --help          Show help  [boolean]
+  --version       Show version number  [boolean]
+  --prompt        prompt for the Cloud Agent  [string]
+  --prompt-stdin  read the prompt from standard input  [boolean] [default: false]
+  --repo          repository shorthand or URL  [string]
+  --repo-type     repository provider type  [string] [choices: "github", "gitlab", "git"]
+  --branch        repository branch  [string]
+  --model         Cloud Agent model  [string]
+  --mode          Cloud Agent mode  [string]
+  --org-id        Kilo organization ID; hosted Cloud Agent tasks are personal only  [string]
+  --stream        follow the session event feed and print events as JSONL  [boolean]
+```
+
+### kilo cloud send
+
+```
+send a follow-up prompt to a Cloud Agent task
+
+Options:
+  --help          Show help  [boolean]
+  --version       Show version number  [boolean]
+  --prompt        prompt for the Cloud Agent  [string]
+  --prompt-stdin  read the prompt from standard input  [boolean] [default: false]
+  --session-id    Cloud Agent session ID  [string] [required]
+```
+
+### kilo cloud status
+
+```
+show Cloud Agent task status
+
+Options:
+  --help        Show help  [boolean]
+  --version     Show version number  [boolean]
+  --session-id  Cloud Agent session ID, or the displayed web session ID  [string] [required]
+  --message-id  read this exact message instead of the latest submitted turn  [string]
+```
+
+### kilo cloud result
+
+```
+show a Cloud Agent task result
+
+Options:
+  --help        Show help  [boolean]
+  --version     Show version number  [boolean]
+  --session-id  Cloud Agent session ID, or the displayed web session ID  [string] [required]
+  --message-id  read this exact message instead of the latest submitted turn  [string]
+```
+
 ## kilo db
 
 ```
@@ -1142,6 +1297,57 @@ Options:
 
 ```
 check configuration for warnings and errors
+
+Options:
+  --help     Show help  [boolean]
+  --version  Show version number  [boolean]
+```
+
+## kilo worktree
+
+```
+manage git worktrees
+
+Commands:
+  kilo worktree create <name>  create (or reuse) a git worktree by name
+  kilo worktree list           list git worktrees for the current project
+  kilo worktree remove <name>  remove a git worktree by name, deleting its branch too
+
+Options:
+  --help     Show help  [boolean]
+  --version  Show version number  [boolean]
+```
+
+### kilo worktree create
+
+```
+create (or reuse) a git worktree by name
+
+Positionals:
+  name  [string]
+
+Options:
+  --help     Show help  [boolean]
+  --version  Show version number  [boolean]
+```
+
+### kilo worktree list
+
+```
+list git worktrees for the current project
+
+Options:
+  --help     Show help  [boolean]
+  --version  Show version number  [boolean]
+```
+
+### kilo worktree remove
+
+```
+remove a git worktree by name, deleting its branch too
+
+Positionals:
+  name  [string]
 
 Options:
   --help     Show help  [boolean]

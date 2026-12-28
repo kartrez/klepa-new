@@ -3,6 +3,7 @@ import { $ } from "bun"
 import { join } from "node:path"
 import { existsSync, mkdirSync, rmSync, chmodSync } from "node:fs"
 import { evidence as sbom } from "./sbom"
+import { verify } from "./verify-vsix"
 
 const packageJsonPath = join(import.meta.dir, "..", "package.json")
 const packageJson = await Bun.file(packageJsonPath).json()
@@ -90,6 +91,7 @@ for (const config of targets) {
     ...process.env,
     npm_config_ignore_scripts: "true",
   })
+  await verify({ file: vsixPath, binary: sourceBinary, entry: `extension/bin/${config.binary}` })
   console.log(`  ✅ Created ${vsixPath}`)
 }
 

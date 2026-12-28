@@ -27,6 +27,7 @@ interface ServerContextValue {
   isConnected: Accessor<boolean>
   profileData: Accessor<ProfileData | null>
   profileStatus: Accessor<ProfileStatusMessage["status"] | undefined>
+  profileLoading: Accessor<boolean>
   providerUsage: Accessor<ProviderUsageData | undefined>
   providerUsageLoading: Accessor<boolean>
   providerUsageError: Accessor<string | undefined>
@@ -173,8 +174,11 @@ function handleDeviceAuthMessage(message: ExtensionMessage, signals: ServerSigna
   }
 
   if (message.type === "deviceAuthFailed") {
-    console.log("[Kilo New] Device auth failed:", message.error)
-    signals.setDeviceAuth({ status: "error", error: message.error })
+    signals.setDeviceAuth({
+      status: "error",
+      reason: message.reason,
+      ...("retryAfterSeconds" in message ? { retryAfterSeconds: message.retryAfterSeconds } : { error: message.error }),
+    })
     return true
   }
 
@@ -243,6 +247,7 @@ export const ServerProvider: ParentComponent = (props) => {
   const [errorDetails, setErrorDetails] = createSignal<string | undefined>()
   const [profileData, setProfileData] = createSignal<ProfileData | null>(null)
   const [profileStatus, setProfileStatus] = createSignal<ProfileStatusMessage["status"]>()
+  const [profileLoading, setProfileLoading] = createSignal(true)
   const [providerUsage, setProviderUsage] = createSignal<ProviderUsageData>()
   const [providerUsageLoading, setProviderUsageLoading] = createSignal(false)
   const [providerUsageError, setProviderUsageError] = createSignal<string>()
@@ -319,8 +324,22 @@ export const ServerProvider: ParentComponent = (props) => {
       console.log("[Kilo New] Profile data:", message.data ? "received" : "null")
       setProfileData(message.data)
       setProfileStatus(undefined)
+      setProfileLoading(false)
     }
-    if (message.type === "profileStatus") setProfileStatus(message.status)
+    if (message.type === "profileStatus") {
+      setProfileStatus(message.status)
+      setProfileLoading(false)
+    }
+  }
+
+  const syncProfileLoading = (state: ConnectionState) => {
+    if (state === "error" || state === "disconnected") {
+      setProfileLoading(false)
+      return
+    }
+    if (state === "connecting" && profileData() === null && profileStatus() === undefined) {
+      setProfileLoading(true)
+    }
   }
 
   onMount(() => {
@@ -344,7 +363,10 @@ export const ServerProvider: ParentComponent = (props) => {
 
     const unsubscribe = vscode.onMessage((message: ExtensionMessage) => {
       if (message.type === "workspaceDirectoryChanged") resetProviderUsageForDirectory()
-      if (message.type === "connectionState") settleLostPreflight(message.state)
+      if (message.type === "connectionState") {
+        settleLostPreflight(message.state)
+        syncProfileLoading(message.state)
+      }
       profile(message)
       handleServerMessage(message, signals)
     })
@@ -436,6 +458,7 @@ export const ServerProvider: ParentComponent = (props) => {
     isConnected: () => connectionState() === "connected",
     profileData,
     profileStatus,
+    profileLoading,
     providerUsage,
     providerUsageLoading,
     providerUsageError,
