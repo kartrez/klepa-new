@@ -5,7 +5,8 @@ description: Use when the user asks to visualize data with charts, graphs, or pl
 
 # Data Visualization
 
-The `chart` tool is ALWAYS available in this environment. When the user asks to visualize data (charts, graphs, plots), you MUST call the `chart` tool. Never output the config as text, never say the tool is unavailable, never suggest external renderers. Always use the tool call — it is the only correct response for data visualization requests. Do NOT repeat or echo the config JSON in your text response.
+Check the tools exposed by the current client. In VS Code with `chart` available, call it directly and omit the configuration from the reply.
+In a terminal or a client without `chart`, provide a text chart with values and units, or a runnable chart if requested.
 
 Use the `chart` tool only when the user explicitly asks for a chart, graph, or plot. Only use these supported Chart.js v4 types: `bar`, `bubble`, `pie`, `doughnut`, `line`, `mixed`, `polarArea`, `radar`, `scatter`. For area charts, use `line` with `fill: true` on the dataset — do NOT use `area` as a type.
 
