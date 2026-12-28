@@ -6,10 +6,22 @@ export const KiloConsoleCommand = lazy({
   load: async () => (await import("@/kilocode/cli/cmd/console")).KiloConsoleCommand,
 })
 
+export const CloudCommand = lazy({
+  command: "cloud",
+  describe: "run Cloud Agent tasks",
+  load: async () => (await import("@/kilocode/cli/cmd/cloud")).CloudCommand,
+})
+
 export const RollCallCommand = lazy({
   command: "roll-call <filter>",
   describe: "batch-test text models matching a filter for connectivity and latency",
   load: async () => (await import("@/kilocode/cli/cmd/roll-call")).RollCallCommand,
+})
+
+export const KiloAccountCommand = lazy({
+  command: "account [action]",
+  describe: "manage Kilo account sign-in and organizations",
+  load: async () => (await import("@/kilocode/cli/cmd/account")).KiloAccountCommand,
 })
 
 export const ProfileCommand = lazy({

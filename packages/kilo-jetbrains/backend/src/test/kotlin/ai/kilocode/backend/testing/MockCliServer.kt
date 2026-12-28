@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
@@ -109,6 +110,11 @@ class MockCliServer : AutoCloseable {
     @Volatile var authPutStatus = 200
     @Volatile var disposeStatus = 200
     @Volatile var organizationSetStatus = 200
+    @Volatile var organizationSetResponseBody = """{"status":"completed"}"""
+    @Volatile var organizationCompleteStatus = 200
+    @Volatile var organizationCompleteResponse = "true"
+    @Volatile var lastOrganizationComplete: String? = null
+    @Volatile var lastOrganizationCancel: String? = null
     @Volatile var lastAuthorizeBody: String? = null
     @Volatile var lastCallbackBody: String? = null
     @Volatile var lastAuthPutBody: String? = null
@@ -119,9 +125,12 @@ class MockCliServer : AutoCloseable {
     @Volatile var telemetryGate: CountDownLatch? = null
     @Volatile var telemetryStatus = 200
     @Volatile var telemetryAllowed = true
+    val captured = CompletableDeferred<String>()
     @Volatile var lastWorkspaceConfigPatchPath: String? = null
     @Volatile var lastWorkspaceConfigPatchBody: String? = null
     @Volatile var lastOrganizationSetBody: String? = null
+    @Volatile var lastOrganizationSetPath: String? = null
+    @Volatile var lastProfilePath: String? = null
     @Volatile var mcp = "[]"
     @Volatile var mcpStatus = 200
     @Volatile var mcpActionStatus = 200
@@ -205,6 +214,10 @@ class MockCliServer : AutoCloseable {
     @Volatile var hostedRepositories = "{}"
     @Volatile var hostedRepositoriesStatus = 200
     val hostedRepositoryCalls = CopyOnWriteArrayList<PullRequestCall>()
+    @Volatile var hostedEnvironments = "{}"
+    @Volatile var hostedEnvironmentsStatus = 200
+    @Volatile var beforeHostedEnvironmentResponse: (() -> Unit)? = null
+    val hostedEnvironmentCalls = CopyOnWriteArrayList<PullRequestCall>()
     @Volatile var hostedCreate = """{"workspace":{"providerID":"cloud","workspaceID":"wrk_1"},"session":{"providerID":"cloud","sessionID":"ses_cloud"},"messageID":"msg_create","replayed":false}"""
     @Volatile var hostedCreateStatus: Int? = null
     val hostedCreateCalls = CopyOnWriteArrayList<PullRequestCall>()
@@ -272,6 +285,11 @@ class MockCliServer : AutoCloseable {
     @Volatile var sessionCreateStatus = 200
     @Volatile var sessionGetStatus = 200
     @Volatile var sessionDeleteStatus = 200
+    @Volatile var sessionVisibility = """{"status":"visible"}"""
+    @Volatile var sessionVisibilityStatus = 200
+    @Volatile var lastVisibilityPath: String? = null
+    @Volatile var cloudVisibility = """{"status":"unavailable"}"""
+    @Volatile var lastCloudVisibilityPath: String? = null
     @Volatile var sessionStatusesStatus = 200
     @Volatile var cloudSessions = """{"cliSessions":[],"nextCursor":null}"""
     @Volatile var cloudSessionImport = """{"id":"ses_imported","slug":"imported","projectID":"prj_test","directory":"/test","title":"Imported Session","version":"1.0.0","time":{"created":1000,"updated":1000}}"""
@@ -313,6 +331,11 @@ class MockCliServer : AutoCloseable {
     val pendingQuestionsStatuses = ConcurrentLinkedQueue<Int>()
     @Volatile var permissionReplyStatus = 200
     @Volatile var permissionRulesStatus = 200
+    @Volatile var permissionAccepted = true
+    @Volatile var policy = """{"status":"personal"}"""
+    @Volatile var policyStatus = 200
+    @Volatile var policyEntered: CountDownLatch? = null
+    @Volatile var policyRelease: CountDownLatch? = null
     @Volatile var questionReplyStatus = 200
     @Volatile var questionRejectStatus = 200
     @Volatile var lastPermissionReplyPath: String? = null
@@ -466,7 +489,8 @@ class MockCliServer : AutoCloseable {
         sseConnected = CountDownLatch(1)
         sseWriter = null
 
-        val srv = ServerSocket(0)
+        // A wildcard ephemeral port on macOS can overlap a service bound to 127.0.0.1.
+        val srv = ServerSocket(0, 0, InetAddress.getByName("127.0.0.1"))
         server = srv
         port = srv.localPort
         val ready = CountDownLatch(1)
@@ -589,6 +613,10 @@ class MockCliServer : AutoCloseable {
                     config = mergeConfig(config, body)
                     respond(output, configStatus, config)
                 }
+                bare == "/telemetry/capture" && method == "POST" -> {
+                    captured.complete(body)
+                    respond(output, 200, "true")
+                }
                 bare == "/telemetry/level" && telemetryStatus != 200 -> respond(output, telemetryStatus, "{}")
                 bare == "/telemetry/level" && method == "GET" -> {
                     val prefs = JSON.parseToJsonElement(config).jsonObject["experimental"] as? JsonObject
@@ -637,8 +665,13 @@ class MockCliServer : AutoCloseable {
                 path.startsWith("/kilo/notifications") -> respond(output, notificationsStatus, notifications)
                 bare == "/kilo/auth-status" && method == "GET" -> respond(output, authStatusStatus, authStatus)
                 path.startsWith("/kilo/profile") && method == "GET" -> {
+                    lastProfilePath = path
                     val status = profileStatus
-                    val body = if (status == 401) """{"message":"Unauthorized"}""" else profile
+                    // Mirror the real CLI: organizations and the selected organization are
+                    // only present on the policy-scoped profile.
+                    val body = if (status == 401) """{"message":"Unauthorized"}"""
+                        else if (path.contains("scope=policy")) profile
+                        else personalProfile(profile)
                     profileRelease?.let { release ->
                         profileEntered?.countDown()
                         release.await()
@@ -691,9 +724,25 @@ class MockCliServer : AutoCloseable {
                     providersAfterAuthPut?.let { providers = it }
                     respond(output, authPutStatus, "true")
                 }
-                bare == "/kilo/organization" && method == "POST" -> {
+                bare == "/kilo/organization/start" && method == "POST" -> {
+                    lastOrganizationSetPath = path
                     lastOrganizationSetBody = body
-                    respond(output, organizationSetStatus, "true")
+                    // Mirror the real CLI: a scopeless organization switch is refused in managed mode.
+                    if (!path.contains("scope=policy")) {
+                        respond(output, 403, """{"error":"not_available_in_this_mode"}""")
+                    } else {
+                        respond(output, organizationSetStatus, organizationSetResponseBody)
+                    }
+                }
+                path == "/kilo/organization/complete?scope=policy" && method == "POST" -> {
+                    lastOrganizationComplete = body
+                    respond(output, organizationCompleteStatus, organizationCompleteResponse)
+                }
+                bare == "/kilo/organization" && method == "DELETE" -> {
+                    lastOrganizationCancel = path
+                    cancelEntered?.countDown()
+                    cancelRelease?.await()
+                    respond(output, cancelStatus, cancelBody)
                 }
                 path == "/global/event" -> handleSse(output, latch)
                 bare in setOf("/event", "/cloud-agent/event") -> {
@@ -834,6 +883,11 @@ class MockCliServer : AutoCloseable {
                     hostedRepositoryCalls.add(PullRequestCall(method, path, body, authorization))
                     respond(output, hostedRepositoriesStatus, hostedRepositories)
                 }
+                bare == "/kilocode/session-host/workspace/environments" && method == "GET" -> {
+                    hostedEnvironmentCalls.add(PullRequestCall(method, path, body, authorization))
+                    beforeHostedEnvironmentResponse?.invoke()
+                    respond(output, hostedEnvironmentsStatus, hostedEnvironments)
+                }
                 bare == "/kilocode/session-host/workspace/profiles/personal-default" && method == "POST" -> {
                     lastHostedProfileDefaultPath = path
                     lastHostedProfileDefaultBody = body
@@ -892,6 +946,15 @@ class MockCliServer : AutoCloseable {
                     statusGate?.await()
                     respond(output, sessionStatusesStatus, sessionStatuses)
                 }
+                bare == "/permission/policy" && method == "GET" -> {
+                    val response = policy
+                    val code = policyStatus
+                    val entered = policyEntered
+                    val gate = policyRelease
+                    entered?.countDown()
+                    gate?.await()
+                    respond(output, code, response)
+                }
                 bare == "/permission" && method == "GET" ->
                     respond(output, pendingPermissionsStatuses.poll() ?: pendingPermissionsStatus, pendingPermissions)
                 bare == "/question" && method == "GET" ->
@@ -899,12 +962,12 @@ class MockCliServer : AutoCloseable {
                 bare.matches(Regex("/permission/[^/]+/reply")) && method == "POST" -> {
                     lastPermissionReplyPath = path
                     lastPermissionReplyBody = body
-                    respond(output, permissionReplyStatus, if (permissionReplyStatus in 200..299) "true" else """{"error":"refused"}""")
+                    respond(output, permissionReplyStatus, if (permissionReplyStatus in 200..299) permissionAccepted.toString() else """{"error":"refused"}""")
                 }
                 bare.matches(Regex("/permission/[^/]+/always-rules")) && method == "POST" -> {
                     lastPermissionRulesPath = path
                     lastPermissionRulesBody = body
-                    respond(output, permissionRulesStatus, if (permissionRulesStatus in 200..299) "true" else """{"error":"refused"}""")
+                    respond(output, permissionRulesStatus, if (permissionRulesStatus in 200..299) permissionAccepted.toString() else """{"error":"refused"}""")
                 }
                 bare.matches(Regex("/question/[^/]+/reply")) && method == "POST" -> {
                     lastQuestionReplyPath = path
@@ -920,6 +983,14 @@ class MockCliServer : AutoCloseable {
                 bare == "/session" && method == "POST" -> respond(output, sessionCreateStatus, sessionCreate)
                 bare.matches(Regex("/session/ses_[^/]+")) && method == "GET" ->
                     respond(output, sessionGetStatus, sessionCreate)
+                bare.matches(Regex("/session/ses_[^/]+/visibility")) && method == "GET" -> {
+                    lastVisibilityPath = path
+                    respond(output, sessionVisibilityStatus, sessionVisibility)
+                }
+                bare.matches(Regex("/kilocode/session-visibility/cloud/[^/]+")) && method == "GET" -> {
+                    lastCloudVisibilityPath = path
+                    respond(output, 200, cloudVisibility)
+                }
                 bare.matches(Regex("/session/ses_[^/]+")) && method == "DELETE" ->
                     respond(output, sessionDeleteStatus, "true")
                 bare.matches(Regex("/session/ses_[^/]+")) && method == "PATCH" -> {
@@ -1003,6 +1074,17 @@ class MockCliServer : AutoCloseable {
         writer.write("\r\n")
         writer.write(body)
         writer.flush()
+    }
+
+    private fun personalProfile(raw: String): String {
+        val root = runCatching { JSON.parseToJsonElement(raw).jsonObject.toMutableMap() }.getOrNull() ?: return raw
+        val inner = (root["profile"] as? JsonObject)?.toMutableMap()
+        if (inner != null) {
+            inner.remove("organizations")
+            root["profile"] = JsonObject(inner)
+        }
+        if ("currentOrgId" in root) root["currentOrgId"] = JsonNull
+        return JsonObject(root).toString()
     }
 
     private fun mergeConfig(raw: String, patch: String): String {
