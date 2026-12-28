@@ -59,8 +59,10 @@ export const WriteTool = Tool.define(
           const contentOld = source.text
           const contentNew = next.text
 
-          const diff = trimDiff(createTwoFilesPatch(filepath, filepath, contentOld, contentNew))
-          const filediff = buildFileDiff(filepath, contentOld, contentNew) // kilocode_change
+          // kilocode_change start - the file diff already holds this patch; it is empty only for oversized files
+          const filediff = buildFileDiff(filepath, contentOld, contentNew)
+          const diff = trimDiff(filediff.patch || createTwoFilesPatch(filepath, filepath, contentOld, contentNew))
+          // kilocode_change end
           yield* ctx.ask({
             permission: "edit",
             patterns: [path.relative(instance.worktree, filepath)],

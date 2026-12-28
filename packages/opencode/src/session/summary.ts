@@ -106,9 +106,9 @@ const layer = Layer.effect(
       sessionID: SessionID
       messageID: MessageID
     }) {
+      if ((yield* config.get()).snapshot === false) return // kilocode_change - respect snapshot config toggle before reading history
       const all = yield* sessions.messages({ sessionID: input.sessionID }).pipe(Effect.orDie)
       if (!all.length) return
-      if ((yield* config.get()).snapshot === false) return // kilocode_change - respect snapshot config toggle
 
       // kilocode_change start - preserve imported cumulative diffs when summarizing cloud-forked sessions
       const base = yield* readSessionDiffBase(storage, input.sessionID)
