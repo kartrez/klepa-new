@@ -170,7 +170,8 @@ import { createCatalogRetry, shouldRetryCatalog } from "./kilo-provider/catalog-
 import { AnacondaDesktopBridge } from "./anaconda-desktop/bridge"
 import { fetchOpenAIModels, FetchModelsError } from "./shared/fetch-models"
 import type { Agent } from "@kilocode/sdk/v2/client"
-import { EXTENSION_ID, GPT_CHAT_BY_PROVIDER_ID } from "./shared/gpt-chat-by"
+import { EXTENSION_ID, GPT_CHAT_BY_API_BASE, GPT_CHAT_BY_PROVIDER_ID } from "./shared/gpt-chat-by"
+import { fetchNotice } from "./shared/model-notice"
 import { fetchKlepaBalance, fetchKlepaTopUp, resolveKlepaToken } from "./kilo-provider/handlers/gpt-chat-by-balance"
 import type { KlepaTopUpSupply } from "./kilo-provider/handlers/gpt-chat-by-balance"
 import { configFeatures, serverFeatures } from "./features"
@@ -1644,7 +1645,12 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         case "requestTimelineSetting":
           this.sendTimelineSetting()
           break
-        case "requestNotifications":
+        case "requestNotifications": {
+          const notice = await fetchNotice(GPT_CHAT_BY_API_BASE)
+          const dismissed = this.extensionContext?.globalState.get<string>("klepa.dismissedModelNotice")
+          this.postMessage({ type: "klepaModelNotice", notice: notice?.id === dismissed ? undefined : notice })
+          break
+        }
         case "requestCloudSessions":
           break
         case "requestGitRemoteUrl":
@@ -1654,7 +1660,10 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           break
         case "requestCloudSessionData":
         case "importAndSend":
+          break
         case "dismissNotification":
+          await this.extensionContext?.globalState.update("klepa.dismissedModelNotice", message.notificationId)
+          this.postMessage({ type: "klepaModelNotice", notice: undefined })
           break
         case "resetAllSettings":
           await this.handleResetAllSettings()

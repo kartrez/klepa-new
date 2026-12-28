@@ -153,3 +153,8 @@
   white-space: nowrap;
   padding: 0 4px;
 }
+
+.klepa-model-notice {
+  overflow-wrap: anywhere;
+  margin-bottom: 6px;
+}
