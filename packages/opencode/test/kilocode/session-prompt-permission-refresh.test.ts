@@ -2,7 +2,7 @@ import { LayerNode } from "@opencode-ai/core/effect/layer-node"
 import { SessionProjector } from "@opencode-ai/core/session/projector"
 import { NodeFileSystem } from "@effect/platform-node"
 import { expect } from "bun:test"
-import { Cause, Effect, Exit, Fiber, Layer } from "effect"
+import { Cause, Effect, Exit, Fiber, Layer, Schema } from "effect"
 import { FetchHttpClient } from "effect/unstable/http"
 import fs, { rename, rm, symlink } from "fs/promises"
 import os from "os"
@@ -1547,5 +1547,113 @@ it.live("headless run: root session permission asks still queue (only subagents 
       KiloHeadless.clear(root.id)
     }),
     { git: true },
+  ),
+)
+
+for (const action of ["cancel", "approve"] as const) {
+  it.live(
+    `patch approval: ${action} an edit while it waits for permission`,
+    () =>
+      provideTmpdirServer(
+        Effect.fnUntraced(function* ({ dir, llm }) {
+          const prompt = yield* SessionPrompt.Service
+          const sessions = yield* Session.Service
+          const permission = yield* Permission.Service
+          const chat = yield* sessions.create({ title: "Patch approval" })
+          const file = path.join(dir, "note.txt")
+          yield* Effect.promise(() => Bun.write(file, "before\n"))
+          yield* llm.push(
+            reply().tool("apply_patch", {
+              patchText: "*** Begin Patch\n*** Update File: note.txt\n@@\n-before\n+after\n*** End Patch",
+            }),
+            reply().text("done").stop(),
+          )
+          const run = yield* prompt
+            .prompt({ sessionID: chat.id, parts: [{ type: "text", text: "Update note.txt" }] })
+            .pipe(Effect.forkScoped)
+          const request = yield* pollWithTimeout(
+            permission.list().pipe(Effect.map((list) => list.find((item) => item.sessionID === chat.id))),
+            "patch permission did not appear",
+            "15 seconds",
+          )
+          expect(request.permission).toBe("edit")
+          expect(request.patterns).toEqual(["note.txt"])
+          expect(yield* Effect.promise(() => Bun.file(file).text())).toBe("before\n")
+          if (action === "cancel") {
+            yield* prompt.cancel(chat.id)
+            const stale = yield* permission.reply({ requestID: request.id, reply: "once" }).pipe(Effect.result)
+            expect(stale).toMatchObject({ _tag: "Failure", failure: { _tag: "Permission.NotFoundError" } })
+          } else {
+            const list = yield* permission.list()
+            expect(Schema.encodeSync(Schema.toCodecJson(Schema.Array(Permission.Request)))(list)).toHaveLength(1)
+            yield* permission.reply({ requestID: request.id, reply: "once" })
+          }
+          yield* awaitWithTimeout(Fiber.await(run), "patch did not finish", "15 seconds")
+          expect(yield* permission.list()).toEqual([])
+          expect(yield* Effect.promise(() => Bun.file(file).text())).toBe(action === "cancel" ? "before\n" : "after\n")
+        }),
+        {
+          git: true,
+          config: (url) => ({
+            model: "test/gpt-test",
+            enabled_providers: ["test"],
+            permission: { edit: "ask" },
+            provider: {
+              test: {
+                ...providerCfg(url).provider.test,
+                models: { "gpt-test": { name: "Test", limit: { context: 100000, output: 10000 } } },
+              },
+            },
+          }),
+        },
+      ),
+    30_000,
+  )
+}
+
+it.live("stopping one tool closes only its request and ignores a late always reply", () =>
+  provideTmpdirServer(
+    Effect.fnUntraced(function* () {
+      const permission = yield* Permission.Service
+      const sessions = yield* Session.Service
+      const events = yield* EventV2Bridge.Service
+      const stopped = yield* sessions.create({ title: "Stop" })
+      const active = yield* sessions.create({ title: "Continue" })
+      const controller = new AbortController()
+      const replies: unknown[] = []
+      const off = yield* events.listen((event) => {
+        if (event.type === Permission.Event.Replied.type) replies.push(event.data)
+        return Effect.void
+      })
+      yield* Effect.addFinalizer(() => off)
+      const ask = (chat: Session.Info, signal?: AbortSignal) =>
+        permission.ask({
+          sessionID: chat.id,
+          signal,
+          permission: "edit",
+          patterns: ["note.txt"],
+          always: ["*.txt"],
+          metadata: {},
+          ruleset: [],
+        })
+      const first = yield* ask(stopped, controller.signal).pipe(Effect.forkScoped)
+      const second = yield* ask(active).pipe(Effect.forkScoped)
+      const requests = yield* pollWithTimeout(
+        permission.list().pipe(Effect.map((list) => (list.length === 2 ? list : undefined))),
+        "both tools should ask",
+      )
+      const cancelled = requests.find((item) => item.sessionID === stopped.id)!
+      const other = requests.find((item) => item.sessionID === active.id)!
+      controller.abort()
+      const late = yield* permission.reply({ requestID: cancelled.id, reply: "always" }).pipe(Effect.result)
+      expect(late._tag).toBe("Failure")
+      expect(Exit.isFailure(yield* awaitWithTimeout(Fiber.await(first), "cancelled tool is still waiting"))).toBe(true)
+      expect(replies).toEqual([{ sessionID: stopped.id, requestID: cancelled.id, reply: "reject" }])
+      expect(yield* permission.list()).toEqual([other])
+      yield* permission.reply({ requestID: other.id, reply: "once" })
+      expect(yield* Fiber.join(second)).toEqual({ manual: true })
+      expect(yield* permission.list()).toEqual([])
+    }),
+    { git: true, config: providerCfg },
   ),
 )

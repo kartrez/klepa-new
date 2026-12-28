@@ -4,6 +4,7 @@ import type { LLMEvent } from "@opencode-ai/llm"
 import type { Logger } from "@opencode-ai/core/util/log"
 import type { Provider } from "@/provider/provider"
 import { ProviderTransform } from "@/provider/transform"
+import { isKlepaProvider } from "../provider/gpt-chat-by"
 import { KiloSessionOverflow } from "./overflow"
 
 const SAFETY = 2048
@@ -46,8 +47,9 @@ export namespace KiloLLM {
    * Claude counts thinking tokens inside `max_tokens`. With adaptive thinking
    * there is no separate budget that the AI SDK adds on top, so the shared
    * 32k default can be used up by thinking before any text or tool call is
-   * written. For Claude on first-party routes, request the model's output
-   * limit instead. `max_tokens` is a ceiling, not a cache key, so this does
+   * written. This also happens with DeepSeek Flash on Klepa. For these
+   * requests and Claude on first-party routes, use the model's output
+   * limit. `max_tokens` is a ceiling, not a cache key, so this does
    * not invalidate prompt caching.
    *
    * The shared default stays in place when the user sets
@@ -63,11 +65,13 @@ export namespace KiloLLM {
   }) {
     const base = ProviderTransform.maxOutputTokens(input.model, input.max)
     if (input.max !== undefined || input.small) return base
+    if (typeof input.options.thinking?.budgetTokens === "number") return base
+    if (typeof input.options.reasoningConfig?.budgetTokens === "number") return base
+    if (isKlepaProvider(input.model.providerID) && input.model.api.id === "deepseek/deepseek-flash-latest")
+      return input.model.limit.output || base
     if (!CLAUDE.has(input.model.api.npm)) return base
     if (!input.model.family?.toLowerCase().startsWith("claude") && !input.model.api.id.toLowerCase().includes("claude"))
       return base
-    if (typeof input.options.thinking?.budgetTokens === "number") return base
-    if (typeof input.options.reasoningConfig?.budgetTokens === "number") return base
     return Math.max(base, input.model.limit.output)
   }
 

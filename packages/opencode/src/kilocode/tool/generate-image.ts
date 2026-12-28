@@ -151,10 +151,17 @@ export const GenerateImageTool = Tool.define(
       parameters: Parameters,
       execute: (params: Schema.Schema.Type<typeof Parameters>, ctx: Tool.Context) =>
         Effect.gen(function* () {
+          const cancelled = () => ({
+            title: "Image generation cancelled",
+            output: "The image generation was cancelled before the file was written.",
+            metadata: { error: "aborted" } as Meta,
+          })
+          if (ctx.abort.aborted) return cancelled()
           const instance = yield* InstanceState.context
 
           const auth = yield* authSvc.get("klepa").pipe(Effect.catch(() => Effect.succeed(undefined)))
           const cfg = yield* configSvc.get()
+          if (ctx.abort.aborted) return cancelled()
           const key =
             (auth?.type === "api" ? auth.key : undefined) ??
             cfg.provider?.klepa?.options?.apiKey ??
@@ -177,7 +184,9 @@ export const GenerateImageTool = Tool.define(
           if (params.image) {
             const imgPath = path.isAbsolute(params.image) ? params.image : path.join(instance.directory, params.image)
             yield* assertExternalDirectoryEffect(ctx, imgPath)
+            if (ctx.abort.aborted) return cancelled()
             inputImageBuf = yield* Effect.tryPromise(() => readFile(imgPath))
+            if (ctx.abort.aborted) return cancelled()
             inputImageName = path.basename(imgPath)
           }
 
@@ -187,6 +196,7 @@ export const GenerateImageTool = Tool.define(
               : `Generate image "${params.prompt.slice(0, 60)}"`,
           })
 
+          if (ctx.abort.aborted) return cancelled()
           let response
           if (isEdit && inputImageBuf) {
             const boundary = `----FormBoundary${Math.random().toString(36).slice(2)}`
@@ -211,8 +221,9 @@ export const GenerateImageTool = Tool.define(
             )
           }
 
-          const status = response.status
           const text = yield* response.text
+          if (ctx.abort.aborted) return cancelled()
+          const status = response.status
 
           if (status < 200 || status >= 300) {
             log.warn("image generation failed", { status, errText: text.slice(0, 200) })
@@ -233,11 +244,6 @@ export const GenerateImageTool = Tool.define(
           }
 
           const finalPath = ensureExtension(params.path, parsed.format)
-          const cancelled = () => ({
-            title: "Image generation cancelled",
-            output: "The image generation was cancelled before the file was written.",
-            metadata: { error: "aborted" } as Meta,
-          })
           if (ctx.abort.aborted) return cancelled()
           const absPath = path.isAbsolute(finalPath) ? finalPath : path.join(instance.directory, finalPath)
           yield* assertExternalDirectoryEffect(ctx, absPath)

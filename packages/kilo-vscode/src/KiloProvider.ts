@@ -7,6 +7,7 @@ import { TRANSIENT as MEMORY_TRANSIENT } from "@kilocode/kilo-memory/schema"
 import type {
   KiloClient,
   ProviderUsage,
+  ProviderFailure,
   Session,
   SessionStatus,
   Event,
@@ -48,7 +49,7 @@ import { buildWebviewHtml, getWebviewFontSize, isCursorHost } from "./utils"
 import { saveImage } from "./kilo-provider/save-image"
 import { handleEditorAction } from "./kilo-provider/editor-actions"
 import { exportTranscript } from "./kilo-provider/export-transcript"
-import { TelemetryProxy, type TelemetryPropertiesProvider, pushTelemetryState } from "./services/telemetry"
+import { TelemetryEventName, TelemetryProxy, type TelemetryPropertiesProvider, pushTelemetryState } from "./services/telemetry"
 import {
   sessionToWebview,
   indexProvidersById,
@@ -182,11 +183,12 @@ import {
   fetchCustomModels,
 } from "./provider-actions"
 import type { StoredProviderKey } from "./provider-actions"
-import { createCatalogRetry } from "./kilo-provider/catalog-retry"
+import { createCatalogRetry, shouldRetryCatalog } from "./kilo-provider/catalog-retry"
 import { AnacondaDesktopBridge } from "./anaconda-desktop/bridge"
 import { FetchModelsError } from "./shared/fetch-models"
 import type { Agent } from "@kilocode/sdk/v2/client"
-import { EXTENSION_ID, GPT_CHAT_BY_PROVIDER_ID } from "./shared/gpt-chat-by"
+import { EXTENSION_ID, GPT_CHAT_BY_API_BASE, GPT_CHAT_BY_PROVIDER_ID } from "./shared/gpt-chat-by"
+import { fetchNotice } from "./shared/model-notice"
 import { fetchKlepaBalance, fetchKlepaTopUp, resolveKlepaToken } from "./kilo-provider/handlers/gpt-chat-by-balance"
 import type { KlepaTopUpSupply } from "./kilo-provider/handlers/gpt-chat-by-balance"
 import { configFeatures, serverFeatures } from "./features"
@@ -474,7 +476,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   private isWebviewReady = false
   private readonly extensionVersion =
     vscode.extensions.getExtension(EXTENSION_ID)?.packageJSON?.version ?? "unknown"
-  private cachedProvidersMessage: unknown = null
+  private cachedProvidersMessage: { kiloUnavailable: boolean; failures?: ProviderFailure[] } | null = null
   /** Directory the cached provider payload was loaded for, so recovery is keyed to the active project. */
   private cachedProvidersDirectory: string | null = null
   /**
@@ -1727,7 +1729,12 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         case "requestTimelineSetting":
           this.sendTimelineSetting()
           break
-        case "requestNotifications":
+        case "requestNotifications": {
+          const notice = await fetchNotice(GPT_CHAT_BY_API_BASE)
+          const dismissed = this.extensionContext?.globalState.get<string>("klepa.dismissedModelNotice")
+          this.postMessage({ type: "klepaModelNotice", notice: notice?.id === dismissed ? undefined : notice })
+          break
+        }
         case "requestCloudSessions":
           break
         case "requestGitRemoteUrl":
@@ -1739,6 +1746,8 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         case "importAndSend":
           break
         case "dismissNotification":
+          await this.extensionContext?.globalState.update("klepa.dismissedModelNotice", message.notificationId)
+          this.postMessage({ type: "klepaModelNotice", notice: undefined })
           break
         case "resetAllSettings":
           await this.handleResetAllSettings()
@@ -3081,7 +3090,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           this.cachedProvidersDirectory = dir
           this.providersRetry = false
           this.postMessage(message)
-          this.catalogRetry.update(unavailable)
+          this.catalogRetry.update(shouldRetryCatalog(message))
         } catch (error) {
           if (
             generation !== this.providersGeneration ||
@@ -3109,9 +3118,8 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
               loadFailed: true,
             })
           }
-          // Keep backing off while the last loaded Kilo catalog was unavailable.
-          const last = this.cachedProvidersMessage as { kiloUnavailable?: boolean } | null
-          this.catalogRetry.update(last?.kiloUnavailable === true)
+          // A transport error during a scheduled retry must not disarm the next one.
+          this.catalogRetry.update(shouldRetryCatalog(this.cachedProvidersMessage))
           console.error("[Kilo New] KiloProvider: Failed to fetch providers:", error)
         }
         if (!this.providersQueued) return
@@ -4960,14 +4968,14 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     this.costs.removeMessageCost(id)
   }
 
+  private activeModel?: { providerID: string; modelID: string }
+
   private rememberActiveModel(providerID: string, modelID: string): void {
-    void Promise.resolve(this.extensionContext?.globalState.update("kilo.activeModel", { providerID, modelID })).catch(
-      (err) => console.warn("[Kilo New] Failed to persist active model:", err),
-    )
+    this.activeModel = { providerID, modelID }
   }
 
   public getActiveModel(): { providerID: string; modelID: string } | undefined {
-    return this.extensionContext?.globalState.get<{ providerID: string; modelID: string }>("kilo.activeModel")
+    return this.activeModel
   }
 
   private async handleSendMessage(
@@ -5473,7 +5481,6 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   }
 
   async handleGptChatByAuthCallback(uri: vscode.Uri): Promise<void> {
-    console.log("[Kilo New] Auth callback URI:", uri.toString())
     const { token, state } = parseAuthCallback(uri)
     if (!token) {
       this.postMessage({ type: "authFailed", error: "Missing token in auth callback" })
@@ -5490,7 +5497,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     completeTelegramAuth(state, token)
 
     try {
-      await this.finishGptChatByAuth(token)
+      await this.finishGptChatByAuth(token, "browser")
     } catch (error) {
       this.postMessage({
         type: "authFailed",
@@ -5527,7 +5534,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     if (!(await this.ensureAuthClient())) return
 
     try {
-      await this.finishGptChatByAuth(key)
+      await this.finishGptChatByAuth(key, "manual")
     } catch (error) {
       this.postMessage({
         type: "authFailed",
@@ -5536,13 +5543,20 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     }
   }
 
-  private async finishGptChatByAuth(token: string) {
-    if (!this.client) return
-    if (this.gptChatByAuthToken === token) return
+  private async finishGptChatByAuth(token: string, source: "browser" | "manual") {
+    const client = this.client
+    if (!client || this.gptChatByAuthToken === token) return
     this.gptChatByAuthToken = token
-    await saveToken(this.client, token)
-    await this.disposeGlobal()
-    await this.fetchAndSendProviders()
+    try {
+      await saveToken(client, token)
+      await this.disposeGlobal()
+      await this.fetchAndSendProviders()
+    } catch (error) {
+      // A retry after a failed save is not a duplicate of a completed login.
+      if (this.gptChatByAuthToken === token) this.gptChatByAuthToken = undefined
+      throw error
+    }
+    if (source === "browser") TelemetryProxy.capture(TelemetryEventName.ACCOUNT_CONNECT_SUCCESS)
     this.postMessage({ type: "authComplete" })
     await this.handleRefreshBalance()
   }
@@ -5609,7 +5623,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       const token = await startTelegramAuth((url) => {
         void vscode.env.openExternal(vscode.Uri.parse(url))
       })
-      await this.finishGptChatByAuth(token)
+      await this.finishGptChatByAuth(token, "browser")
     } catch (error) {
       if (getErrorMessage(error) === AUTH_CANCELLED) return
       this.postMessage({

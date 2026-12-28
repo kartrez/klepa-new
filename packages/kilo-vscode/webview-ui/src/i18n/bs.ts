@@ -289,11 +289,6 @@ export const dict = {
   "error.promotionLimit.description":
     "Registrujte se besplatno da nastavite i istražite preko 500 modela. Traje 2 minute, bez kreditne kartice. Ili se vratite kasnije.",
   "error.promotionLimit.action": "Registracija",
-  "error.providerAuth.title": "{{provider}} vas je odjavio",
-  "error.providerAuth.description": "Ponovo se povežite sa {{provider}}, a zatim ponovo pošaljite poruku.",
-  "error.providerAuth.chatgpt.title": "OpenAI vas je odjavio",
-  "error.providerAuth.chatgpt.description":
-    "Ponovo se prijavite na ChatGPT, a zatim ponovo pošaljite poruku da nastavite koristiti Codex modele.",
 
   "provider.failure.unauthorized": "Vjerodajnice su odbijene (HTTP {{status}}). Prijavite se ponovo.",
   "provider.failure.unauthorizedNoStatus": "Vjerodajnice su odbijene. Prijavite se ponovo.",
@@ -452,7 +447,6 @@ export const dict = {
   "sound.option.yup05": "Da 05",
   "sound.option.yup06": "Da 06",
 
-  "prompt.action.indexing": "Postavke indeksiranja",
   "settings.indexing.dimension.description":
     "Ostavite prazno za automatsko prepoznavanje dimenzije embeddinga iz modela.",
   "settings.indexing.dimension.placeholder": "Auto",
@@ -633,7 +627,6 @@ export const dict = {
   "session.delete.button": "Izbriši sesiju",
   "session.untitled": "Bez naslova",
   "session.current": "Trenutna sesija",
-  "session.history.sources": "Izvor historije",
   "session.recent": "Nedavne",
   "session.showHistory": "Prikaži historiju",
   "session.search.placeholder": "Pretraži sesije...",
@@ -645,9 +638,6 @@ export const dict = {
   "session.tabs.switcher.busy": "Radi",
   "session.tabs.switcher.scheduled": "Zakazano",
   "session.tabs.pinHint": "Shift+klik za zakačiti ili otkačiti",
-  "session.tab.local": "Lokalno",
-  "session.tab.cloud": "Oblak",
-  "session.tab.worktree": "Radno stablo",
   "session.cloud.repoOnly": "Samo ovaj repozitorij",
   "session.cloud.failure.retryable": "Sesije u oblaku privremeno nisu dostupne.",
   "session.cloud.failure.signIn": "Prijavi se u Kilo da vidiš sesije u oblaku.",
@@ -766,7 +756,6 @@ export const dict = {
   "profile.usage.status.notInPlan": "Nije u planu",
   "profile.usage.status.exhausted": "Iscrpljeno",
   "profile.action.dashboard": "Kontrolna ploča",
-  "profile.action.topUp": "Dopuni",
   "profile.pass.subscribe": "Nabavite Kilo Pass da dodate kredite i zaradite bonuse",
   "profile.pass.bonus": "Bonus",
   "profile.pass.usage": "Potrošnja ovog mjeseca",
@@ -1272,8 +1261,6 @@ export const dict = {
   "settings.context.memory.storage.path": "{{path}}",
   "settings.context.memory.storage.enable": "Enable memory to create project memory files.",
   "settings.context.memory.inspect": "Pregledaj",
-  "chat.memory.project.disabled": "Memorija projekta onemogućena",
-  "chat.memory.project.empty": "This project doesn't have any memory yet. It will start showing after you use Kilo.",
   "chat.memory.command.failed": "Komanda memorije nije uspjela",
   "chat.memory.updated": "Memory updated",
   "chat.memory.rebuild": "Memory index rebuilt",

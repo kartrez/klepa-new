@@ -37,6 +37,7 @@ export function registerCommitMessageService(
   const command = vscode.commands.registerCommand(
     "kilo-code.new.generateCommitMessage",
     async (arg?: vscode.SourceControl) => {
+      const active = getModel?.()
       const extension = vscode.extensions.getExtension<GitExtensionExports>("vscode.git")
       if (!extension) {
         vscode.window.showErrorMessage("Git extension not found")

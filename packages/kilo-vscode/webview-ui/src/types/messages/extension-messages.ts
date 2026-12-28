@@ -2094,6 +2094,7 @@ export type ExtensionMessage =
   | SettingUpdatedMessage
   | SettingUpdateFailedMessage
   | NotificationsLoadedMessage
+  | { type: "klepaModelNotice"; notice?: import("../../../../src/shared/model-notice").ModelNotice }
   | AgentManagerRepoInfoMessage
   | AgentManagerWorktreeSetupMessage
   | AgentManagerSessionAddedMessage

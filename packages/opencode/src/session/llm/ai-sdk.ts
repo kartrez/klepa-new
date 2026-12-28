@@ -5,6 +5,8 @@ import { errorMessage } from "@/util/error"
 import { KiloRoutedModel } from "@/kilocode/session/routed-model" // kilocode_change
 import { KiloResponseMetadata } from "@/kilocode/session/response-metadata" // kilocode_change
 import { KiloGeneratedFile } from "@/kilocode/session/generated-file" // kilocode_change
+import { InvalidToolCallError } from "@/kilocode/session/invalid-tool-call" // kilocode_change
+import { ProviderIdleTimeout, recoveryFrame } from "@/kilocode/provider/stream-recovery" // kilocode_change
 import { ProviderError } from "@/provider/error"
 
 type Result = Awaited<ReturnType<typeof streamText>>
@@ -13,11 +15,13 @@ type AISDKEvent = Result["fullStream"] extends AsyncIterable<infer T> ? T : neve
 export function adapterState() {
   return {
     step: 0,
+    restarted: false, // kilocode_change
     text: 0,
     reasoning: 0,
     currentTextID: undefined as string | undefined,
     currentReasoningID: undefined as string | undefined,
     toolNames: {} as Record<string, string>,
+    invalidTools: new Set<string>(), // kilocode_change - вызовы, которые AI SDK отклонил до запуска инструмента
     copilotTotalNanoAiu: undefined as number | undefined,
     files: [] as KiloGeneratedFile.File[], // kilocode_change - model-generated images for the current step
   }
@@ -83,6 +87,7 @@ function currentReasoningID(state: ReturnType<typeof adapterState>, id: string |
 export function toLLMEvents(
   state: ReturnType<typeof adapterState>,
   event: AISDKEvent,
+  restart?: () => Effect.Effect<void, Error>, // kilocode_change
 ): Effect.Effect<ReadonlyArray<LLMEvent>, unknown> {
   switch (event.type) {
     case "start":
@@ -156,13 +161,17 @@ export function toLLMEvents(
       })
 
     case "text-delta":
-      return Effect.succeed([
-        LLMEvent.textDelta({
-          id: currentTextID(state, event.id),
-          text: event.text,
-          providerMetadata: providerMetadata(event.providerMetadata),
-        }),
-      ])
+      // kilocode_change start
+      return Effect.sync(() => {
+        // The SDK may keep its block open across the PET reset frame.
+        const reopen = state.restarted && !state.currentTextID
+        const id = currentTextID(state, event.id)
+        return [
+          ...(reopen ? [LLMEvent.textStart({ id, providerMetadata: providerMetadata(event.providerMetadata) })] : []),
+          LLMEvent.textDelta({ id, text: event.text, providerMetadata: providerMetadata(event.providerMetadata) }),
+        ]
+      })
+      // kilocode_change end
 
     case "text-end":
       return Effect.sync(() => {
@@ -188,13 +197,19 @@ export function toLLMEvents(
       })
 
     case "reasoning-delta":
-      return Effect.succeed([
-        LLMEvent.reasoningDelta({
-          id: currentReasoningID(state, event.id),
-          text: event.text,
-          providerMetadata: providerMetadata(event.providerMetadata),
-        }),
-      ])
+      // kilocode_change start
+      return Effect.sync(() => {
+        // The SDK may keep its block open across the PET reset frame.
+        const reopen = state.restarted && !state.currentReasoningID
+        const id = currentReasoningID(state, event.id)
+        return [
+          ...(reopen
+            ? [LLMEvent.reasoningStart({ id, providerMetadata: providerMetadata(event.providerMetadata) })]
+            : []),
+          LLMEvent.reasoningDelta({ id, text: event.text, providerMetadata: providerMetadata(event.providerMetadata) }),
+        ]
+      })
+      // kilocode_change end
 
     case "reasoning-end":
       return Effect.sync(() => {
@@ -241,6 +256,7 @@ export function toLLMEvents(
     case "tool-call":
       return Effect.sync(() => {
         state.toolNames[event.toolCallId] = event.toolName
+        if ("invalid" in event && event.invalid) state.invalidTools.add(event.toolCallId) // kilocode_change
         return [
           LLMEvent.toolCall({
             id: event.toolCallId,
@@ -276,7 +292,11 @@ export function toLLMEvents(
             id: event.toolCallId,
             name,
             message: errorMessage(event.error),
-            error: event.error,
+            // kilocode_change start
+            error: state.invalidTools.delete(event.toolCallId)
+              ? new InvalidToolCallError(name, event.error)
+              : event.error,
+            // kilocode_change end
             providerMetadata: providerMetadata(event.providerMetadata),
           }),
         ]
@@ -301,6 +321,23 @@ export function toLLMEvents(
       return Effect.succeed([])
 
     case "raw":
+      // kilocode_change start
+      if (restart) {
+        const frame = recoveryFrame(event.rawValue)
+        if (frame === "timeout") return Effect.fail(new ProviderIdleTimeout())
+        if (frame === "restart") {
+          if (state.restarted || state.files.length) return Effect.fail(new Error("Не удалось безопасно начать ответ заново."))
+          return restart().pipe(
+            Effect.map(() => {
+              state.restarted = true
+              state.currentTextID = undefined
+              state.currentReasoningID = undefined
+              return []
+            }),
+          )
+        }
+      }
+      // kilocode_change end
       return Effect.sync(() => {
         state.copilotTotalNanoAiu = copilotTotalNanoAiu(event.rawValue) ?? state.copilotTotalNanoAiu
         return []

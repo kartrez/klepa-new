@@ -54,6 +54,7 @@ export type ReplyInput = PermissionV1.ReplyInput
 export type AskInput = Omit<PermissionV1.AskInput, "managed"> &
   Managed.Check & {
     hardRuleset?: PermissionV1.Ruleset
+    signal?: AbortSignal
     reload?: () => Effect.Effect<{ ruleset: PermissionV1.Ruleset; hardRuleset?: PermissionV1.Ruleset }, Managed.Refused>
   }
 // kilocode_change end
@@ -235,7 +236,8 @@ const layer = Layer.effect(
     const ask = Effect.fn("Permission.ask")(function* (input: AskInput) {
       const { approved, pending } = yield* InstanceState.get(state)
       // kilocode_change start
-      const { ruleset, hardRuleset, reload, ...request } = input
+      const { ruleset, hardRuleset, reload, signal, ...request } = input
+      if (signal?.aborted) return yield* Effect.interrupt
       const s = yield* InstanceState.get(state)
       const local = s.session[request.sessionID] ?? []
       const initial = yield* authorize(request)
@@ -384,15 +386,31 @@ const layer = Layer.effect(
       yield* Effect.logInfo("asking", { id, permission: info.permission, patterns: info.patterns })
 
       const deferred = yield* Deferred.make<void, RejectedError | CorrectedError | Managed.Refused>() // kilocode_change
-      pending.set(id, { info, ruleset, hardRuleset, deferred, check, pin }) // kilocode_change
-      yield* events.publish(Event.Asked, info) // kilocode_change - was bus.publish
-      // kilocode_change start - was `return yield* Effect.ensuring(...)`; report the manual decision to callers
+      // kilocode_change start - withdraw a pending request when its tool stops, without saving a rule
+      let withdrawn = false
+      const withdraw = () => {
+        if (pending.get(id)?.deferred !== deferred) return
+        pending.delete(id)
+        withdrawn = true
+        Deferred.doneUnsafe(deferred, Effect.interrupt)
+      }
       yield* Effect.ensuring(
-        Deferred.await(deferred),
-        Effect.sync(() => {
-          pending.delete(id)
+        Effect.gen(function* () {
+          if (signal?.aborted) return yield* Effect.interrupt
+          pending.set(id, { info, ruleset, hardRuleset, deferred, check, pin })
+          signal?.addEventListener("abort", withdraw, { once: true })
+          yield* events.publish(Event.Asked, info)
+          return yield* Deferred.await(deferred)
+        }),
+        Effect.gen(function* () {
+          signal?.removeEventListener("abort", withdraw)
+          withdraw()
+          if (withdrawn) {
+            yield* events.publish(Event.Replied, { sessionID: info.sessionID, requestID: id, reply: "reject" })
+          }
         }),
       )
+      if (signal?.aborted) return yield* Effect.interrupt
       yield* check(true, "reload")
       return {
         manual: true,

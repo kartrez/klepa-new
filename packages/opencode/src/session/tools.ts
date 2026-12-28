@@ -132,6 +132,7 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
         },
         request: {
           ...req,
+          signal: options.abortSignal,
           managedOnly: managedOnly ?? req.managedOnly,
           scope,
           sessionID: input.session.id,
@@ -177,7 +178,7 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
           }),
         ),
         Effect.tapErrorTag("ManagedPermissionError", refused),
-        Effect.asVoid,
+        Effect.flatMap(() => (options.abortSignal?.aborted ? Effect.interrupt : Effect.void)),
         Effect.orDie,
       )
     }

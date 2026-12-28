@@ -38,7 +38,23 @@ export function continuation(input: {
       )
   )
     return
-  if (assistant.error?.name === "MessageAbortedError") return assistant.id
-  if (assistant.error) return
-  if (!assistant.finish || assistant.finish === "tool-calls") return assistant.id
+  if (canContinue(assistant)) return assistant.id
+}
+
+function canContinue(assistant: Message) {
+  if (assistant.error?.name === "MessageAbortedError") return true
+  if (assistant.error?.name === "APIError") {
+    const meta = assistant.error.data?.metadata
+    if (
+      meta &&
+      typeof meta === "object" &&
+      "code" in meta &&
+      meta.code === "upstream_idle_timeout" &&
+      "continuation" in meta &&
+      meta.continuation === "ready"
+    )
+      return true
+  }
+  if (assistant.error) return false
+  return !assistant.finish || assistant.finish === "tool-calls"
 }

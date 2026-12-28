@@ -17,24 +17,7 @@ import { useLanguage } from "../../context/language"
 import { formatRelativeDate } from "../../utils/date"
 import type { SessionInfo } from "../../types/messages"
 import { SessionRenameEditor } from "../shared/SessionRenameEditor"
-
-const DATE_GROUP_KEYS = ["time.today", "time.yesterday", "time.thisWeek", "time.thisMonth", "time.older"] as const
-
-function dateGroupKey(iso: string): (typeof DATE_GROUP_KEYS)[number] {
-  const now = new Date()
-  const then = new Date(iso)
-
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const yesterday = new Date(today.getTime() - 86400000)
-  const weekAgo = new Date(today.getTime() - 7 * 86400000)
-  const monthAgo = new Date(today.getTime() - 30 * 86400000)
-
-  if (then >= today) return DATE_GROUP_KEYS[0]
-  if (then >= yesterday) return DATE_GROUP_KEYS[1]
-  if (then >= weekAgo) return DATE_GROUP_KEYS[2]
-  if (then >= monthAgo) return DATE_GROUP_KEYS[3]
-  return DATE_GROUP_KEYS[4]
-}
+import { historyGroups } from "./date-groups"
 
 interface SessionListProps {
   onSelectSession: (id: string) => void
@@ -46,6 +29,7 @@ interface SessionListProps {
 const SessionList: Component<SessionListProps> = (props) => {
   const session = useSession()
   const language = useLanguage()
+  const groups = createMemo(() => historyGroups(language.t))
   const dialog = useDialog()
 
   const [renamingId, setRenamingId] = createSignal<string | null>(null)
@@ -211,11 +195,8 @@ const SessionList: Component<SessionListProps> = (props) => {
         }}
         search={{ placeholder: language.t("session.search.placeholder"), autofocus: true }}
         emptyMessage={language.t("session.empty")}
-        groupBy={(s) => language.t(dateGroupKey(s.updatedAt))}
-        sortGroupsBy={(a, b) => {
-          const rank = Object.fromEntries(DATE_GROUP_KEYS.map((k, i) => [language.t(k), i]))
-          return (rank[a.category] ?? 99) - (rank[b.category] ?? 99)
-        }}
+        groupBy={groups().groupBy}
+        sortGroupsBy={groups().sortGroupsBy}
         itemWrapper={wrapItem}
       >
         {(s) => (

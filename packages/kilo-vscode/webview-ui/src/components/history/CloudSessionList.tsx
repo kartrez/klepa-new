@@ -5,7 +5,7 @@
  * Header/back button/import button are owned by the parent HistoryView.
  */
 
-import { Component, Show, createSignal, createEffect, untrack, onMount, onCleanup } from "solid-js"
+import { Component, Show, createMemo, createSignal, createEffect, untrack, onMount, onCleanup } from "solid-js"
 import { List } from "@kilocode/kilo-ui/list"
 import { Checkbox } from "@kilocode/kilo-ui/checkbox"
 import { useVSCode } from "../../context/vscode"
@@ -14,6 +14,7 @@ import { formatRelativeDate } from "../../utils/date"
 import type { CloudSessionInfo, ExtensionMessage } from "../../types/messages"
 import type { CloudSessionFailure } from "../../types/messages/extension-messages"
 import { settleCloudSessionPage, startCloudSessionPage, type CloudSessionListState } from "./cloud-session-list-state"
+import { historyGroups } from "./date-groups"
 
 const failureKey = {
   retryable: "session.cloud.failure.retryable",
@@ -25,26 +26,6 @@ const failureKey = {
   invalid: "session.cloud.failure.invalid",
   not_found: "session.cloud.failure.notFound",
 } as const satisfies Record<CloudSessionFailure, string>
-
-const DATE_GROUP_KEYS = ["time.today", "time.yesterday", "time.thisWeek", "time.thisMonth", "time.older"] as const
-
-function dateGroupKey(iso: string): (typeof DATE_GROUP_KEYS)[number] {
-  const now = new Date()
-  const then = new Date(iso)
-
-  const DAY_MS = 24 * 60 * 60 * 1000
-
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const yesterday = new Date(today.getTime() - DAY_MS)
-  const weekAgo = new Date(today.getTime() - 7 * DAY_MS)
-  const monthAgo = new Date(today.getTime() - 30 * DAY_MS)
-
-  if (then >= today) return DATE_GROUP_KEYS[0]
-  if (then >= yesterday) return DATE_GROUP_KEYS[1]
-  if (then >= weekAgo) return DATE_GROUP_KEYS[2]
-  if (then >= monthAgo) return DATE_GROUP_KEYS[3]
-  return DATE_GROUP_KEYS[4]
-}
 
 interface DisplaySession {
   id: string
@@ -67,6 +48,7 @@ interface CloudSessionListProps {
 const CloudSessionList: Component<CloudSessionListProps> = (props) => {
   const vscode = useVSCode()
   const language = useLanguage()
+  const groups = createMemo(() => historyGroups(language.t))
 
   const [state, setState] = createSignal<CloudSessionListState>({
     kind: "loading",
@@ -164,11 +146,8 @@ const CloudSessionList: Component<CloudSessionListProps> = (props) => {
           if (page.kind === "failed") return failureText(page.failure)
           return language.t("session.empty")
         })()}
-        groupBy={(s) => language.t(dateGroupKey(s.updatedAt))}
-        sortGroupsBy={(a, b) => {
-          const rank = Object.fromEntries(DATE_GROUP_KEYS.map((k, i) => [language.t(k), i]))
-          return (rank[a.category] ?? 99) - (rank[b.category] ?? 99)
-        }}
+        groupBy={groups().groupBy}
+        sortGroupsBy={groups().sortGroupsBy}
       >
         {(s) => (
           <>

@@ -440,6 +440,14 @@ describe("DiffViewerProvider remote PR comments", () => {
     await Promise.resolve()
     expect(copied).toHaveBeenCalledWith("copied")
     expect(opened).toHaveBeenCalledTimes(1)
-    expect(opened).toHaveBeenCalledWith(expect.objectContaining({ path: "https://github.com/example/repo/pull/42" }))
+    expect(opened).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scheme: "https",
+        authority: "github.com",
+        path: "/example/repo/pull/42",
+        query: "",
+        fragment: "",
+      }),
+    )
   })
 })

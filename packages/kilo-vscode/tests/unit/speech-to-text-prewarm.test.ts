@@ -72,17 +72,15 @@ const SCRIPT = `
   setConfig({})
   if (sent.length !== 0) fail("prewarmed without capture support")
   setCapture(true)
-  if (sent.length !== 1 || sent[0]?.type !== "speechToTextPrewarm") {
-    fail("did not prewarm after capture became available")
-  }
+  if (sent.length !== 0) fail("prewarmed the legacy service when capture became available")
   setAuth({ kilo: "oauth" })
-  if (sent.length !== 1) fail("prewarmed more than once")
+  if (sent.length !== 0) fail("prewarmed the legacy service after reauthentication")
   dispose()
   console.log("${PASS}")
 `
 
 describe("speech-to-text prewarm", () => {
-  it("starts only after Kilo speech access becomes available", () => {
+  it("keeps legacy speech prewarm disabled even with capture and gateway credentials", () => {
     const attempts = 3
     const failures: string[] = []
 

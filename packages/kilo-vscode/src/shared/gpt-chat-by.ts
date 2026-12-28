@@ -1,6 +1,6 @@
 export const GPT_CHAT_BY_PROVIDER_ID = "klepa"
 
-export const KLEPA_DEFAULT_MODEL_ID = "klepa/auto"
+export const KLEPA_DEFAULT_MODEL_ID = "openai/gpt-astra-latest"
 
 export function normalizeKlepaModelId(modelID: string) {
   if (modelID === "auto" || modelID === "free") return `klepa/${modelID}`

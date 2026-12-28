@@ -5,7 +5,13 @@ description: Use when creating, triaging, or commenting on GitHub issues for the
 
 # GitHub Issues
 
-Use this skill whenever you create or manage a GitHub issue with `gh` for either the VS Code extension or the JetBrains plugin.
+Check the GitHub owner and repository of origin before any write. Stop on a mismatch with the requested target.
+Pass the checked owner/repository with `--repo` on every issue command.
+On a fork, check its own templates and labels. Skip the upstream procedure below, including project assignment and scope changes.
+
+## Upstream only
+
+The following procedure applies only to an explicitly requested issue in Kilo-Org/kilocode from that checkout.
 
 ## Templates
 
@@ -40,7 +46,7 @@ Pass the project title to `gh issue create --project`.
 Create a VS Code extension bug report and add it to the board:
 
 ```bash
-gh issue create \
+gh issue create --repo Kilo-Org/kilocode \
   --template "Bug report" \
   --project "VS Code Extension" \
   --title "Sidebar chat fails to render after reload" \
@@ -50,7 +56,7 @@ gh issue create \
 Create a JetBrains feature request:
 
 ```bash
-gh issue create \
+gh issue create --repo Kilo-Org/kilocode \
   --template "Feature Request" \
   --project "Jetbrains Plugin" \
   --title "Support Kotlin Multiplatform target detection" \

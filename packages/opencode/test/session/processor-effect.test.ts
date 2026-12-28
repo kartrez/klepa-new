@@ -1408,3 +1408,145 @@ itSendFileDelivery.live("session.processor preserves send_file delivery attachme
   ),
 )
 // kilocode_change end
+
+// kilocode_change start - PET streams use HTTP 200 for both recovery frames and upstream errors.
+for (const scenario of ["restart", "completed tool", "partial tool", "mixed tools"] as const) {
+  it.live(
+    `Klepa stream recovery: ${scenario}`,
+    () =>
+      provideTmpdirServer(
+        ({ dir, llm }) =>
+          Effect.gen(function* () {
+            const { processors, session, provider } = yield* boot()
+            const database = yield* Database.Service
+            const chat = yield* session.create({})
+            const parent = yield* user(chat.id, "hi")
+            const msg = yield* assistant(chat.id, parent.id, path.resolve(dir))
+            const mdl = yield* provider.getModel(ProviderV2.ID.make("gpt-chat-by"), ref.modelID)
+            const handle = yield* processors.create({ assistantMessage: msg, sessionID: chat.id, model: mdl })
+            const chunk = (delta: Record<string, unknown>, finish_reason: string | null = null) => ({
+              id: "gen-test",
+              object: "chat.completion.chunk",
+              choices: [{ index: 0, delta, finish_reason }],
+            })
+            const gate = defer<void>()
+            let executions = 0
+            yield* llm.push(
+              raw({
+                head: [
+                  chunk({ reasoning_content: "old thoughts" }),
+                  chunk({ content: "old text" }),
+                  ...(scenario === "restart"
+                    ? []
+                    : [
+                        chunk({
+                          tool_calls: [
+                            {
+                              index: 0,
+                              id: "call-1",
+                              type: "function",
+                              function: { name: "lookup", arguments: scenario === "partial tool" ? "{" : "{}" },
+                            },
+                          ],
+                        }),
+                      ]),
+                  ...(scenario === "mixed tools"
+                    ? [
+                        chunk({
+                          tool_calls: [
+                            { index: 1, id: "call-2", type: "function", function: { name: "write", arguments: "{" } },
+                          ],
+                        }),
+                      ]
+                    : []),
+                ],
+                wait: gate.promise,
+                tail:
+                  scenario === "restart"
+                    ? [
+                        { id: "stream-restart", object: "chat.completion.chunk", choices: [], streamRestart: true },
+                        chunk({ reasoning_content: "fresh thoughts" }),
+                        chunk({ content: "fresh text" }),
+                        chunk({}, "stop"),
+                      ]
+                    : [{ error: { code: "upstream_idle_timeout", status: 504, type: "timeout", message: "timeout" } }],
+              }),
+            )
+            const fiber = yield* handle
+              .process({
+                user: parent,
+                sessionID: chat.id,
+                model: mdl,
+                agent: agent(),
+                system: [],
+                messages: [{ role: "user", content: "hi" }],
+                tools: {
+                  lookup: tool({
+                    inputSchema: z.object({}),
+                    execute: async () => {
+                      executions++
+                      return "saved lookup"
+                    },
+                  }),
+                },
+              })
+              .pipe(Effect.forkScoped)
+            try {
+              yield* waitFor(
+                Effect.gen(function* () {
+                  const parts = yield* MessageV2.parts(msg.id).pipe(Effect.provideService(Database.Service, database))
+                  return (
+                    (scenario === "restart"
+                      ? parts.some((p) => p.type === "text")
+                      : parts.some(
+                          (p) => p.type === "tool" && (scenario === "partial tool" || p.state.status === "completed"),
+                        ) &&
+                        (scenario !== "mixed tools" || parts.some((p) => p.type === "tool" && p.tool === "write"))) ||
+                    undefined
+                  )
+                }),
+                "first attempt never arrived",
+              )
+            } finally {
+              gate.resolve()
+            }
+            yield* Fiber.join(fiber)
+            expect(yield* llm.calls).toBe(1)
+            expect((yield* llm.inputs)[0]).toMatchObject({ streamRestart: true })
+            const parts = yield* MessageV2.parts(msg.id)
+            if (scenario === "restart") {
+              expect(handle.message.error).toBeUndefined()
+              expect(parts.filter((p) => p.type === "text" || p.type === "reasoning").map((p) => p.text)).toEqual([
+                "fresh thoughts",
+                "fresh text",
+              ])
+              return
+            }
+            expect(executions).toBe(scenario === "partial tool" ? 0 : 1)
+            expect(handle.message.error).toMatchObject({
+              name: "APIError",
+              data: {
+                statusCode: 504,
+                metadata: {
+                  code: "upstream_idle_timeout",
+                  continuation: scenario === "completed tool" ? "ready" : "check",
+                },
+              },
+            })
+            const error = handle.message.error
+            if (!MessageV2.APIError.isInstance(error)) throw new Error("Missing provider timeout")
+            if (scenario === "partial tool") expect(error.data.message).toContain("lookup")
+            else {
+              if (scenario === "mixed tools") expect(error.data.message).toContain("write")
+              const history = yield* MessageV2.toModelMessagesEffect([{ info: handle.message, parts }], mdl)
+              expect(JSON.stringify(history)).toContain("saved lookup")
+            }
+          }),
+        {
+          config: (url) => ({ provider: { "gpt-chat-by": { ...providerCfg(url).provider.test, id: "gpt-chat-by" } } }),
+        },
+      ),
+    30000,
+  )
+}
+// kilocode_change end

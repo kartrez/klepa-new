@@ -53,7 +53,7 @@ import * as ModelsRefresh from "@/kilocode/provider/models-refresh"
 import * as ManagedInference from "@/kilocode/provider/managed-inference"
 import * as UtsGateway from "@/kilocode/provider/uts-gateway" // kilocode_change
 import { bedrockAuth, providerKey, vertexAuth, vertexCredentials, vertexOptions } from "@/kilocode/provider/cloud-auth"
-import { isKlepaProvider } from "@/kilocode/provider/gpt-chat-by"
+import { isKlepaProvider, KLEPA_DEFAULT_MODEL_ID } from "@/kilocode/provider/gpt-chat-by"
 import {
   EndpointConfigError,
   normalizeVertexLocation,
@@ -1190,21 +1190,32 @@ export function toPublicInfo(provider: Info): Info {
   )
 }
 
+// kilocode_change start - prefer the Klepa default, keeping the anonymous Kilo fallback
+function preferredModel<T extends { id: string; isFree?: boolean }>(
+  providerID: string,
+  models: Record<string, T>,
+  anonymous = false,
+) {
+  if (isKlepaProvider(providerID)) {
+    const model = models[KLEPA_DEFAULT_MODEL_ID] ?? models["klepa/auto"]
+    if (model) return model
+  }
+  const available = Object.values(models)
+  if (providerID === "kilo" && anonymous) {
+    const model = models["kilo-auto/free"] ?? sort(available.filter((model) => model.isFree === true))[0]
+    if (model) return model
+  }
+  return sort(available)[0]
+}
+// kilocode_change end
+
 export function defaultModelIDs<T extends { models: Record<string, { id: string; isFree?: boolean }> }>(
   providers: Record<string, T>,
 ) {
-  // kilocode_change start - advertise kilo-auto/free (or another free model) as default for anonymous Kilo catalogs
-  return mapValues(providers, (item, id) => {
-    const models = Object.values(item.models)
-    if (id === "kilo" && models.some((model) => UtsGateway.isAnonymous(model))) {
-      return (
-        item.models["kilo-auto/free"]?.id ??
-        sort(models.filter((model) => model.isFree === true))[0]?.id ??
-        sort(models)[0].id
-      )
-    }
-    return sort(models)[0].id
-  })
+  // kilocode_change start
+  return mapValues(providers, (item, id) =>
+    preferredModel(id, item.models, id === "kilo" && Object.values(item.models).some(UtsGateway.isAnonymous)).id,
+  )
   // kilocode_change end
 }
 
@@ -2436,14 +2447,7 @@ const layer = Layer.effect(
       const configured = Object.keys(cfg.provider ?? {})
       const provider = Object.values(s.providers).find((p) => configured.length === 0 || configured.includes(p.id))
       if (!provider) return yield* new NoProvidersError()
-      // kilocode_change start - prefer free anonymous models (kilo-auto/free) when signed out
-      const model =
-        provider.id === ProviderV2.ID.kilo && s.member.status === "anonymous"
-          ? (provider.models["kilo-auto/free"] ??
-            sort(Object.values(provider.models).filter((item) => item.isFree === true))[0] ??
-            sort(Object.values(provider.models))[0])
-          : sort(Object.values(provider.models))[0]
-      // kilocode_change end
+      const model = preferredModel(provider.id, provider.models, s.member.status === "anonymous") // kilocode_change
       if (!model) return yield* new NoModelsError({ providerID: provider.id })
       return {
         providerID: provider.id,

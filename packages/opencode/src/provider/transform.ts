@@ -5,6 +5,8 @@ import type * as Provider from "./provider"
 import type * as ModelsDev from "@opencode-ai/core/models-dev"
 import { iife } from "@/util/iife"
 import { kiloProviderOptions } from "@/kilocode/provider-options"
+import { isKlepaProvider } from "@/kilocode/provider/gpt-chat-by" // kilocode_change
+import { klepaVariants } from "@/kilocode/provider/klepa-models" // kilocode_change
 import { isLing } from "@/kilocode/model-match" // kilocode_change
 import { reasoningSummary } from "@/kilocode/provider/reasoning-summary" // kilocode_change
 import { imageModalities } from "@/kilocode/provider/image-output" // kilocode_change
@@ -863,6 +865,7 @@ export function variants(model: Provider.Model): Record<string, Record<string, a
   // kilocode_change end
 
   if (!model.capabilities.reasoning) return {}
+  if (isKlepaProvider(model.providerID)) return klepaVariants() // kilocode_change
 
   const id = model.id.toLowerCase()
   const glm52 = ["glm-5.2", "glm-5-2", "glm-5p2"].some(

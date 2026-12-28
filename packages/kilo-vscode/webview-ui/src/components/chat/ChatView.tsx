@@ -17,6 +17,7 @@ import { DropdownMenu } from "@kilocode/kilo-ui/dropdown-menu"
 import { TaskHeader } from "./TaskHeader"
 import { MessageList } from "./MessageList"
 import { PromptInput } from "./PromptInput"
+import { KlepaModelNotice } from "./KlepaModelNotice"
 import type { ManagerContext } from "../../utils/shortcut-hint"
 import { PermissionDock } from "./PermissionDock"
 import { SessionDock } from "./SessionDock"
@@ -465,6 +466,7 @@ export const ChatView: Component<ChatViewProps> = (props) => {
                 projectId={props.projectId}
               />
               <Show when={ownsPrompts() && !props.readonly}>
+                <KlepaModelNotice pendingSessionID={pendingSessionID()} blocked={blocked()} />
                 <PromptInput
                   blocked={blocked}
                   edit={editing()}

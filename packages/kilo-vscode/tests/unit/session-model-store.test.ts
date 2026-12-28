@@ -214,9 +214,24 @@ describe("pruneInvalidModelSelections", () => {
       sessionOverrides: { [COMPOSER]: { code: { providerID: "klepa", modelID: "removed-model" } } },
       recentModels: [{ providerID: "klepa", modelID: "removed-model" }],
     }
-    const pruned = pruneInvalidModelSelections(store, klepaProviders, ["klepa"])
+    const pruned = pruneInvalidModelSelections(store, { providers: klepaProviders, connected: ["klepa"] })
     expect(pruned.sessionOverrides).toEqual({})
     expect(pruned.recentModels).toEqual([])
+  })
+
+  it("retains picks only for failed providers while pruning confirmed removals", () => {
+    const store: ModelStore = {
+      ...emptyStore(),
+      sessionOverrides: { [COMPOSER]: { code: klepaAuto, ask: gpt } },
+      recentModels: [gpt, klepaAuto],
+    }
+    const pruned = pruneInvalidModelSelections(store, {
+      providers: { klepa: makeProvider("klepa", []) },
+      connected: [],
+      failures: [{ providerID: "klepa", kind: "network" }],
+    })
+    expect(pruned.sessionOverrides).toEqual({ [COMPOSER]: { code: klepaAuto } })
+    expect(pruned.recentModels).toEqual([klepaAuto])
   })
 
   it("keeps valid persisted selections", () => {
@@ -226,7 +241,7 @@ describe("pruneInvalidModelSelections", () => {
       sessionOverrides: { [COMPOSER]: { code: pick } },
       recentModels: [pick],
     }
-    const pruned = pruneInvalidModelSelections(store, klepaProviders, ["klepa"])
+    const pruned = pruneInvalidModelSelections(store, { providers: klepaProviders, connected: ["klepa"] })
     expect(pruned.sessionOverrides[COMPOSER]?.code).toEqual(pick)
     expect(pruned.recentModels).toEqual([pick])
   })
@@ -238,7 +253,7 @@ describe("pruneInvalidModelSelections", () => {
       sessionOverrides: { [COMPOSER]: { code: legacy } },
       recentModels: [legacy],
     }
-    const pruned = pruneInvalidModelSelections(store, klepaProviders, ["klepa"])
+    const pruned = pruneInvalidModelSelections(store, { providers: klepaProviders, connected: ["klepa"] })
     expect(pruned.sessionOverrides[COMPOSER]?.code).toEqual(klepaAuto)
     expect(pruned.recentModels).toEqual([klepaAuto])
   })

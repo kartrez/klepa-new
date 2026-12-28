@@ -23,6 +23,8 @@ const KlepaModelItem = Schema.Struct({
   supportsReasoningEffort: Schema.optional(Schema.Boolean),
   inputPrice: Schema.optional(Schema.Number),
   outputPrice: Schema.optional(Schema.Number),
+  cacheReadsPrice: Schema.optional(Schema.NullOr(Schema.Number)),
+  cacheWritesPrice: Schema.optional(Schema.NullOr(Schema.Number)),
   displayName: Schema.optional(Schema.String),
   description: Schema.optional(Schema.String),
   isFree: Schema.optional(Schema.Boolean),
@@ -67,7 +69,10 @@ function architectureModalities(item: KlepaModelItem) {
     return { input: mapModalities(input), output: mapModalities(output) }
   }
   const images = item.supportsImages ?? false
-  return { input: images ? (["text", "image"] as Modality[]) : (["text"] as Modality[]), output: ["text"] as Modality[] }
+  return {
+    input: images ? (["text", "image"] as Modality[]) : (["text"] as Modality[]),
+    output: ["text"] as Modality[],
+  }
 }
 
 function hasParam(item: KlepaModelItem, key: string) {
@@ -92,7 +97,12 @@ export function toKlepaCatalogModel(item: KlepaModelItem): Models[string] {
     reasoning,
     temperature,
     tool_call: tools,
-    cost: { input: item.inputPrice ?? 0, output: item.outputPrice ?? 0 },
+    cost: {
+      input: item.inputPrice ?? 0,
+      output: item.outputPrice ?? 0,
+      cache_read: item.cacheReadsPrice ?? undefined,
+      cache_write: item.cacheWritesPrice ?? undefined,
+    },
     limit: { context: item.contextWindow ?? 128000, output: item.maxTokens ?? 4096 },
     modalities,
     isFree: item.isFree,
@@ -102,6 +112,12 @@ export function toKlepaCatalogModel(item: KlepaModelItem): Models[string] {
 
 export function klepaModelsFromResponse(items: readonly KlepaModelItem[]): Models {
   return Object.fromEntries(items.map((item) => [klepaModelId(item.name), toKlepaCatalogModel(item)]))
+}
+
+// The Klepa catalog already declares support independently of the underlying model family.
+export function klepaVariants() {
+  const efforts = ["minimal", "low", "medium", "high", "xhigh", "max", "none"]
+  return Object.fromEntries(efforts.map((reasoningEffort) => [reasoningEffort, { reasoningEffort }]))
 }
 
 export { KLEPA_DEFAULT_MODEL_ID }

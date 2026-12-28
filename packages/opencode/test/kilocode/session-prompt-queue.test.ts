@@ -116,6 +116,9 @@ function providerCfg(url: string, agent: Record<string, unknown> = { code: { mod
     enabled_providers: ["alibaba"],
     provider: {
       alibaba: {
+        // The Klepa catalog does not supply the model used by this local test server.
+        npm: "@ai-sdk/openai-compatible",
+        models: { "qwen-plus": { name: "Test", limit: { context: 100000, output: 10000 } } },
         options: { apiKey: "test-key", baseURL: `${url}/v1` },
       },
     },

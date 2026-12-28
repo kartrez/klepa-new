@@ -197,7 +197,7 @@ const WorktreeSourcesDemo = () => {
   return (
     <WithSessions sessions={mockSessions as any}>
       <div style={{ height: "500px" }}>
-        <HistoryView onSelectSession={setSelected} onBack={noop} worktreeSessionIds={() => ids} />
+        <HistoryView onSelectSession={setSelected} onBack={noop} sessionIds={() => ids} />
         <output class="sr-only" data-slot="selected-session">
           {selected()}
         </output>

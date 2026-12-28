@@ -1,4 +1,5 @@
 import * as vscode from "vscode"
+import { migrateLegacyIds } from "./klepa-legacy-ids"
 import { basename } from "node:path"
 import { KiloProvider } from "./KiloProvider"
 import { isAuthCallbackPath } from "./kilo-provider/handlers/gpt-chat-by-auth"
@@ -48,6 +49,7 @@ const panelTitleHandler = (panel: vscode.WebviewPanel) => (title: string) => {
 export async function activate(context: vscode.ExtensionContext) {
   console.log("Kilo Code extension is now active")
   shuttingDown = false
+  await migrateLegacyIds(context)
 
   // Drives the "!kilo-code.new.isCursor" guards on the native view/title and
   // editor/title menu contributions — see isCursorHost() for why.
@@ -610,7 +612,10 @@ export async function activate(context: vscode.ExtensionContext) {
   )
 
   // Register commit message generation
-  registerCommitMessageService(context, connectionService, () => provider.getActiveModel())
+  registerCommitMessageService(context, connectionService, () => {
+    const source = chat instanceof KiloProvider ? chat : (activeTabProvider() ?? provider)
+    return source.getActiveModel()
+  })
 
   context.subscriptions.push(
     vscode.commands.registerCommand("kilo-code.new.reload", () => {

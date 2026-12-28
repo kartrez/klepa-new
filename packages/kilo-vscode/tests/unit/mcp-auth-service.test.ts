@@ -337,7 +337,13 @@ describe("McpAuthService auth URL handling", () => {
     await Bun.sleep(0)
 
     expect(opened).toHaveBeenCalledTimes(1)
-    expect(opened.mock.calls[0]?.[0]).toMatchObject({ fsPath: "https://x/auth" })
+    expect(opened.mock.calls[0]?.[0]).toMatchObject({
+      scheme: "https",
+      authority: "x",
+      path: "/auth",
+      query: "",
+      fragment: "",
+    })
     expect(urls).toEqual([])
     auth.resolve({ data: { status: "connected" }, response: { ok: true, status: 200 } })
     await pending

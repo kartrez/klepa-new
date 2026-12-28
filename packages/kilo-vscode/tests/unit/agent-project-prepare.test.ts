@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test"
 import * as fs from "node:fs/promises"
 import * as os from "node:os"
 import * as path from "node:path"
+import { projectTempRoot } from "../helpers/project-temp-root"
 import { GitOps } from "../../src/agent-manager/GitOps"
 import { canonicalizePath } from "../../src/agent-manager/project/paths"
 import { commit, configure, create, identity, initialize, inspect } from "../../src/agent-manager/project/prepare"
@@ -12,7 +13,7 @@ let env: NodeJS.ProcessEnv
 let git: GitOps
 
 beforeEach(async () => {
-  dir = await fs.mkdtemp(path.join(os.tmpdir(), "kilo-prepare-test-"))
+  dir = await fs.mkdtemp(path.join(projectTempRoot(), "kilo-prepare-test-"))
   env = { ...process.env }
   for (const key of Object.keys(process.env)) {
     if (key.startsWith("GIT_") || key === "EMAIL") delete process.env[key]
@@ -46,6 +47,15 @@ async function project() {
 }
 
 describe("project preparation", () => {
+  it("avoids temporary directories nested under unrelated Git metadata", async () => {
+    const nested = path.join(dir, "nested")
+    await fs.mkdir(nested)
+    expect(projectTempRoot([nested])).toBe(nested)
+    await fs.mkdir(path.join(dir, ".git"))
+    expect(projectTempRoot([nested, path.dirname(dir)])).toBe(path.dirname(dir))
+    expect(() => projectTempRoot([nested])).toThrow("outside a Git repository")
+  })
+
   it("creates an unborn repository, honors the branch preference, and enables its first managed worktree", async () => {
     const root = await project()
     expect(root).toBe(canonicalizePath(path.join(dir, "project")))

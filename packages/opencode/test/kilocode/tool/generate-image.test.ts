@@ -1,9 +1,20 @@
 // kilocode_change - new file
 import { describe, expect, test } from "bun:test"
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
+import { HttpClient } from "effect/unstable/http"
+import path from "node:path"
+import { FSUtil } from "@opencode-ai/core/fs-util"
+import { Agent } from "@/agent/agent"
+import * as Auth from "@/auth"
+import { Config } from "@/config/config"
+import { MessageID, SessionID } from "@/session/schema"
+import * as Truncate from "@/tool/truncate"
+import { TestInstance } from "../../fixture/fixture"
+import { testEffect } from "../../lib/effect"
 import {
-  parseImageResponse,
+  GenerateImageTool,
   writeAfterApproval,
+  parseImageResponse,
   ensureExtension,
   buildMultipartBody,
   IMAGE_MODELS,
@@ -198,4 +209,89 @@ describe("generate-image multipart body", () => {
     const text = body.toString("utf-8")
     expect(text).toContain("Content-Type: image/jpeg")
   })
+})
+
+describe("generate-image write approval", () => {
+  test("does not write when Stop arrives while the write is being approved", async () => {
+    const abort = new AbortController()
+    const writes: string[] = []
+    const written = await Effect.runPromise(
+      writeAfterApproval({
+        ask: Effect.sync(() => abort.abort()),
+        abort: abort.signal,
+        write: Effect.sync(() => {
+          writes.push("written")
+        }),
+      }),
+    )
+    expect(written).toBe(false)
+    expect(writes).toEqual([])
+  })
+
+  test("writes when approval completes without a Stop", async () => {
+    const abort = new AbortController()
+    const writes: string[] = []
+    const written = await Effect.runPromise(
+      writeAfterApproval({
+        ask: Effect.void,
+        abort: abort.signal,
+        write: Effect.sync(() => {
+          writes.push("written")
+        }),
+      }),
+    )
+    expect(written).toBe(true)
+    expect(writes).toEqual(["written"])
+  })
+})
+
+describe("generate-image cancellation before sending", () => {
+  const it = testEffect(
+    Layer.mergeAll(
+      FSUtil.defaultLayer,
+      Layer.mock(Auth.Service, { get: () => Effect.succeed({ type: "api", key: "test" }) }),
+      Layer.mock(Config.Service, { get: () => Effect.succeed({}) }),
+      Layer.mock(Agent.Service, {
+        get: () => Effect.succeed({ name: "code", mode: "primary", permission: [], options: {} }),
+      }),
+      Layer.mock(Truncate.Service, { output: (content) => Effect.succeed({ content, truncated: false }) }),
+      Layer.succeed(HttpClient.HttpClient, HttpClient.make(() => Effect.die("unexpected image request"))),
+    ),
+  )
+
+  for (const phase of ["input approval", "edit metadata", "generation metadata"]) {
+    it.instance(`does not send after Stop during ${phase}`, () =>
+      Effect.gen(function* () {
+        const { directory } = yield* TestInstance
+        const abort = new AbortController()
+        const tool = yield* (yield* GenerateImageTool).init()
+        // The external file deliberately does not exist. Reading it after Stop would fail.
+        const image = phase === "input approval" ? path.join(directory, "..", "missing.png") : "input.png"
+        if (phase === "edit metadata") yield* Effect.promise(() => Bun.write(path.join(directory, image), "test"))
+        const result = yield* tool.execute(
+          { prompt: "test", path: "output.png", image: phase === "generation metadata" ? undefined : image },
+          {
+            agent: "code",
+            sessionID: SessionID.make("ses_image"),
+            messageID: MessageID.make("msg_image"),
+            abort: abort.signal,
+            messages: [],
+            ask: ({ permission }) =>
+              Effect.sync(() => {
+                expect(phase).toBe("input approval")
+                expect(permission).toBe("external_directory")
+                abort.abort()
+              }),
+            metadata: () =>
+              Effect.sync(() => {
+                expect(phase).not.toBe("input approval")
+                abort.abort()
+              }),
+          },
+        )
+        expect(abort.signal.aborted).toBe(true)
+        expect(result.metadata.error).toBe("aborted")
+      }),
+    )
+  }
 })

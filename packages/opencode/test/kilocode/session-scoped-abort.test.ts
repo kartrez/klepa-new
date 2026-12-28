@@ -17,7 +17,7 @@ import { Session } from "@/session/session"
 import { SessionStatus } from "@/session/status"
 import { provideTmpdirServer } from "../fixture/fixture"
 import { awaitWithTimeout, pollWithTimeout, testEffect } from "../lib/effect"
-import { reply, TestLLMServer } from "../lib/llm-server"
+import { raw, reply, TestLLMServer } from "../lib/llm-server"
 
 const it = testEffect(
   LayerNode.compile(
@@ -262,6 +262,99 @@ it.live(
           run.done.resolve()
         }),
       { config },
+    ),
+  30000,
+)
+
+it.live(
+  "explicit continuation after provider timeout reuses the saved tool result without offering tools",
+  () =>
+    provideTmpdirServer(
+      ({ dir, llm }) =>
+        Effect.gen(function* () {
+          const prompt = yield* SessionPrompt.Service
+          const sessions = yield* Session.Service
+          const chat = yield* sessions.create({ title: "Timeout recovery" })
+          const file = dir + "/note.txt"
+          yield* Effect.promise(() => Bun.write(file, "TOOL_RESULT_ON_DISK"))
+          const gate = Promise.withResolvers<void>()
+          yield* llm.push(
+            raw({
+              head: [
+                {
+                  id: "gen-one",
+                  object: "chat.completion.chunk",
+                  choices: [
+                    {
+                      index: 0,
+                      delta: {
+                        tool_calls: [
+                          {
+                            index: 0,
+                            id: "lookup-once",
+                            type: "function",
+                            function: { name: "read", arguments: JSON.stringify({ filePath: file }) },
+                          },
+                        ],
+                      },
+                    },
+                  ],
+                },
+              ],
+              wait: gate.promise,
+              tail: [{ error: { code: "upstream_idle_timeout", type: "timeout", status: 504, message: "timeout" } }],
+            }),
+          )
+          const fiber = yield* prompt
+            .prompt({ sessionID: chat.id, parts: [{ type: "text", text: "Read note.txt once" }] })
+            .pipe(Effect.forkScoped)
+          try {
+            yield* pollWithTimeout(
+              sessions
+                .messages({ sessionID: chat.id })
+                .pipe(
+                  Effect.map((msgs) =>
+                    msgs.some((m) => m.parts.some((p) => p.type === "tool" && p.state.status === "completed"))
+                      ? true
+                      : undefined,
+                  ),
+                ),
+              "missing tool result",
+              "10 seconds",
+            )
+          } finally {
+            gate.resolve()
+          }
+          const interrupted = yield* Fiber.join(fiber)
+          expect(KiloSessionContinuation.target(yield* sessions.messages({ sessionID: chat.id }))).toBe(
+            interrupted.info.id,
+          )
+          yield* llm.text("Done from the retained result")
+          const resumed = yield* prompt.loop({ sessionID: chat.id, resume: interrupted.info.id })
+          expect(resumed.parts.some((p) => p.type === "text" && p.text.includes("Done from the retained result"))).toBe(
+            true,
+          )
+          const inputs = yield* llm.inputs
+          const last = inputs.at(-1)!
+          expect(JSON.stringify(last.messages)).toContain("TOOL_RESULT_ON_DISK")
+          expect(last.tools ?? []).toHaveLength(0)
+          expect(inputs).toHaveLength(2)
+          const calls = (yield* sessions.messages({ sessionID: chat.id })).flatMap((m) =>
+            m.parts.filter((p) => p.type === "tool"),
+          )
+          expect(calls).toHaveLength(1)
+        }),
+      {
+        config: (url) => {
+          const base = config(url)
+          return {
+            ...base,
+            model: "klepa/test-model",
+            enabled_providers: ["klepa"],
+            provider: { klepa: base.provider.test },
+          }
+        },
+      },
     ),
   30000,
 )

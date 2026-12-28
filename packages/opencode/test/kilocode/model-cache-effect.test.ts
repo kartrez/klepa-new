@@ -1,5 +1,6 @@
 // kilocode_change - new file
 import { expect } from "bun:test"
+import * as TestClock from "effect/testing/TestClock"
 import { Deferred, Effect, Exit, Fiber, Layer, Option, Ref } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/unstable/http"
 import { Auth } from "../../src/auth"
@@ -19,7 +20,11 @@ function layer(
   hits: Ref.Ref<Hit[]>,
   cfg = TestConfig.layer(),
   access = auth,
-  gates?: { readonly started: Deferred.Deferred<void>; readonly wait: Deferred.Deferred<void>; readonly count?: number },
+  gates?: {
+    readonly started: Deferred.Deferred<void>
+    readonly wait: Deferred.Deferred<void>
+    readonly count?: number
+  },
   fail?: number,
 ) {
   const http = HttpClient.make((request) =>
@@ -362,3 +367,45 @@ it.live("does not resolve auth or config for unsupported providers", () =>
     expect(yield* Ref.get(hits)).toEqual([])
   }),
 )
+
+for (const [status, body, kind] of [
+  [503, {}, "http"],
+  [401, {}, "unauthorized"],
+  [200, { error: "bad response" }, "schema"],
+  [200, [], "schema"],
+] as const) {
+  it.effect(`keeps Klepa failure visible for ${status} ${JSON.stringify(body)} until a valid refresh`, () =>
+    Effect.gen(function* () {
+      const hits = yield* Ref.make(0)
+      const http = HttpClient.make((request) =>
+        Effect.gen(function* () {
+          const index = yield* Ref.getAndUpdate(hits, (n) => n + 1)
+          const response = index ? Response.json([{ name: "openai/gpt-luna-latest" }]) : Response.json(body, { status })
+          return HttpClientResponse.fromWeb(request, response)
+        }),
+      )
+      const run = Layer.fresh(ModelCache.layer).pipe(
+        Layer.provide(Layer.succeed(HttpClient.HttpClient, http)),
+        Layer.provide(TestConfig.layer()),
+        Layer.provide(auth),
+        Layer.provide(ModelCache.kiloModelsLayer),
+      )
+      yield* ModelCache.Service.use((cache) =>
+        Effect.gen(function* () {
+          expect(yield* cache.fetch("klepa")).toEqual({})
+          expect(yield* cache.failedProviders()).toContain("klepa")
+          expect(yield* cache.getFailure("klepa")).toMatchObject({ kind })
+          yield* TestClock.adjust("30 seconds")
+          if (status === 401) {
+            expect(yield* Ref.get(hits)).toBe(1)
+            yield* cache.refresh("klepa")
+          }
+          expect(Object.keys((yield* cache.get("klepa")) ?? {})).toEqual(["openai/gpt-luna-latest"])
+          expect(yield* cache.failedProviders()).not.toContain("klepa")
+          yield* TestClock.adjust("5 minutes")
+          expect(yield* Ref.get(hits)).toBe(2)
+        }),
+      ).pipe(Effect.provide(run))
+    }),
+  )
+}

@@ -237,7 +237,6 @@ export const dict = {
   "prompt.action.autoApprove.unrestrictedBlocked": "Twoja organizacja nie zezwala na tryb nieograniczony.",
   "prompt.action.enhanceDescription":
     "Przycisk 'Ulepsz podpowiedź' pomaga ulepszyć Twoją prośbę, dostarczając dodatkowy kontekst, wyjaśnienia lub przeformułowania. Spróbuj wpisać prośbę tutaj i kliknij przycisk ponownie, aby zobaczyć, jak to działa.",
-  "prompt.action.indexing": "Ustawienia indeksowania",
   "prompt.action.sandbox.enable": "Włącz sandbox",
   "prompt.action.sandbox.disable": "Wyłącz sandbox",
   "prompt.action.sandbox.enabled":
@@ -290,11 +289,6 @@ export const dict = {
   "error.promotionLimit.description":
     "Zarejestruj się za darmo, aby kontynuować i odkryć ponad 500 modeli. Zajmie to 2 minuty, bez karty kredytowej. Lub wróć później.",
   "error.promotionLimit.action": "Zarejestruj się",
-  "error.providerAuth.title": "{{provider}} wylogował Cię",
-  "error.providerAuth.description": "Połącz się ponownie z {{provider}}, a następnie wyślij wiadomość jeszcze raz.",
-  "error.providerAuth.chatgpt.title": "OpenAI wylogowało Cię",
-  "error.providerAuth.chatgpt.description":
-    "Zaloguj się ponownie do ChatGPT, a następnie wyślij wiadomość jeszcze raz, aby kontynuować korzystanie z modeli Codex.",
 
   "provider.failure.unauthorized": "Poświadczenia zostały odrzucone (HTTP {{status}}). Zaloguj się ponownie.",
   "provider.failure.unauthorizedNoStatus": "Poświadczenia zostały odrzucone. Zaloguj się ponownie.",
@@ -589,7 +583,6 @@ export const dict = {
   "session.delete.button": "Usuń sesję",
   "session.untitled": "Bez tytułu",
   "session.current": "Bieżąca sesja",
-  "session.history.sources": "Źródło historii",
   "session.recent": "Ostatnie",
   "session.showHistory": "Pokaż historię",
   "session.search.placeholder": "Szukaj sesji...",
@@ -601,9 +594,6 @@ export const dict = {
   "session.tabs.switcher.busy": "Pracuje",
   "session.tabs.switcher.scheduled": "Zaplanowano",
   "session.tabs.pinHint": "Shift+kliknij, aby przypiąć lub odpiąć",
-  "session.tab.local": "Lokalny",
-  "session.tab.cloud": "Chmura",
-  "session.tab.worktree": "Drzewo robocze",
   "session.cloud.repoOnly": "Tylko to repozytorium",
   "session.cloud.failure.retryable": "Sesje w chmurze są chwilowo niedostępne.",
   "session.cloud.failure.signIn": "Zaloguj się do Kilo, aby wyświetlić sesje w chmurze.",
@@ -724,7 +714,6 @@ export const dict = {
   "profile.usage.status.notInPlan": "Poza planem",
   "profile.usage.status.exhausted": "Wyczerpano",
   "profile.action.dashboard": "Panel",
-  "profile.action.topUp": "Doładuj",
   "profile.pass.subscribe": "Zdobądź Kilo Pass, aby dodać środki i zdobywać bonusy",
   "profile.pass.bonus": "Bonus",
   "profile.pass.usage": "Zużycie w tym miesiącu",
@@ -1275,8 +1264,6 @@ export const dict = {
   "settings.context.memory.storage.path": "{{path}}",
   "settings.context.memory.storage.enable": "Enable memory to create project memory files.",
   "settings.context.memory.inspect": "Sprawdź",
-  "chat.memory.project.disabled": "Pamięć projektu wyłączona",
-  "chat.memory.project.empty": "This project doesn't have any memory yet. It will start showing after you use Kilo.",
   "chat.memory.command.failed": "Polecenie pamięci nie powiodło się",
   "chat.memory.updated": "Memory updated",
   "chat.memory.rebuild": "Memory index rebuilt",

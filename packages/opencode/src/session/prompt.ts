@@ -1617,6 +1617,7 @@ export const layer = Layer.effect(
       const ctx = yield* InstanceState.context
       let structured: unknown
       let step = 0
+      let generatedID: MessageID | undefined // kilocode_change - exclude replays of a previously completed turn
       const session = yield* sessions.get(sessionID).pipe(Effect.orDie)
 
       while (true) {
@@ -1804,6 +1805,7 @@ export const layer = Layer.effect(
           time: { created: Date.now() },
           sessionID,
         }
+        generatedID = msg.id // kilocode_change
         yield* sessions.updateMessage(msg)
         const finalize = Effect.gen(function* () {
           if (msg.time.completed) return
@@ -1925,6 +1927,14 @@ export const layer = Layer.effect(
           ]
           const format = lastUser.format ?? { type: "text" as const }
           if (format.type === "json_schema") system.push(STRUCTURED_OUTPUT_SYSTEM_PROMPT)
+          // kilocode_change start - resume from retained outputs without executing tools twice
+          const resumed = input.resume && msgs.find((message) => message.info.id === input.resume)
+          const resumeWithoutTools =
+            resumed &&
+            resumed.info.role === "assistant" &&
+            KiloSessionContinuation.recoveredTimeout(resumed.info.error) &&
+            resumed.parts.some((part) => part.type === "tool")
+          // kilocode_change end
           const result = yield* handle.process({
             // kilocode_change start - keep Ask/Plan tool filtering hardened against session allows
             user: lastUser,
@@ -1939,9 +1949,9 @@ export const layer = Layer.effect(
               ...KiloSessionContinuation.context(!!input.resume && step === 1), // kilocode_change
               ...(isLastStep ? [{ role: "user" as const, content: MAX_STEPS_PROMPT }] : []), // kilocode_change - avoid provider-incompatible assistant prefill
             ],
-            tools,
+            tools: resumeWithoutTools ? {} : tools, // kilocode_change
             model,
-            toolChoice: format.type === "json_schema" ? "required" : undefined,
+            toolChoice: resumeWithoutTools ? "none" : format.type === "json_schema" ? "required" : undefined, // kilocode_change
             // kilocode_change start - provider-reported context size feeds the output-token cap
             // (see KiloLLM.capOutputTokens); summaries and trailing unfinished assistants invalidate it.
             reportedContextTokens: KiloSessionOverflow.baseline({
@@ -2073,7 +2083,13 @@ export const layer = Layer.effect(
       yield* compaction.prune({ sessionID, reason: "normal" }).pipe(Effect.ignore, Effect.forkIn(scope))
       // kilocode_change - Kilo defers session titles; see kilocode/session/title.ts
       yield* KiloSessionTitle.deferred({ sessionID, scope, sessions, database, generate: title }).pipe(Effect.ignore)
-      return yield* lastAssistant(sessionID)
+      // kilocode_change start - record a final response, not intermediate provider calls
+      const response = yield* lastAssistant(sessionID)
+      if (!session.parentID && !closeReasons.has(sessionID)) {
+        KiloSessionProcessor.trackResponse(response, generatedID)
+      }
+      return response
+      // kilocode_change end
     })
 
     // kilocode_change start

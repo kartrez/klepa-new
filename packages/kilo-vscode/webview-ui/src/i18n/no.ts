@@ -237,7 +237,6 @@ export const dict = {
   "prompt.action.autoApprove.unavailable":
     "Automatisk godkjenning er ikke tilgjengelig før reglene for tillatelser kan bekreftes.",
   "prompt.action.autoApprove.unrestrictedBlocked": "Organisasjonen din tillater ikke ubegrenset modus.",
-  "prompt.action.indexing": "Indekseringsinnstillinger",
   "prompt.action.enhanceDescription":
     "Knappen 'Forbedre prompt' hjelper med å forbedre forespørselen din ved å gi ekstra kontekst, avklaring eller omformulering. Prøv å skrive en forespørsel her og klikk på knappen igjen for å se hvordan det fungerer.",
   "prompt.action.sandbox.enable": "Aktiver sandbox",
@@ -295,11 +294,6 @@ export const dict = {
   "error.promotionLimit.description":
     "Registrer deg gratis for å fortsette og utforske over 500 modeller. Tar 2 minutter, ingen kredittkort nødvendig. Eller kom tilbake senere.",
   "error.promotionLimit.action": "Registrer deg",
-  "error.providerAuth.title": "{{provider}} logget deg ut",
-  "error.providerAuth.description": "Koble til {{provider}} på nytt, og send meldingen din igjen.",
-  "error.providerAuth.chatgpt.title": "OpenAI logget deg ut",
-  "error.providerAuth.chatgpt.description":
-    "Logg på ChatGPT igjen, og send meldingen din på nytt for å fortsette å bruke Codex-modeller.",
 
   "provider.failure.unauthorized": "Påloggingsinformasjon ble avvist (HTTP {{status}}). Logg på igjen.",
   "provider.failure.unauthorizedNoStatus": "Påloggingsinformasjon ble avvist. Logg på igjen.",
@@ -593,7 +587,6 @@ export const dict = {
   "session.delete.button": "Slett sesjon",
   "session.untitled": "Uten tittel",
   "session.current": "Gjeldende økt",
-  "session.history.sources": "Historikkilde",
   "session.recent": "Nylige",
   "session.showHistory": "Vis historikk",
   "session.search.placeholder": "Søk i sesjoner...",
@@ -605,9 +598,6 @@ export const dict = {
   "session.tabs.switcher.busy": "Jobber",
   "session.tabs.switcher.scheduled": "Planlagt",
   "session.tabs.pinHint": "Shift+klikk for å feste eller løsne",
-  "session.tab.local": "Lokal",
-  "session.tab.cloud": "Sky",
-  "session.tab.worktree": "Arbeidstre",
   "session.cloud.repoOnly": "Kun dette repositoriet",
   "session.cloud.failure.retryable": "Skyøktene er midlertidig utilgjengelige.",
   "session.cloud.failure.signIn": "Logg inn på Kilo for å se skyøkter.",
@@ -728,7 +718,6 @@ export const dict = {
   "profile.usage.status.notInPlan": "Ikke i abonnement",
   "profile.usage.status.exhausted": "Oppbrukt",
   "profile.action.dashboard": "Kontrollpanel",
-  "profile.action.topUp": "Fyll på",
   "profile.pass.subscribe": "Få Kilo Pass for å legge til kreditt og tjene bonuser",
   "profile.pass.bonus": "Bonus",
   "profile.pass.usage": "Denne månedens forbruk",
@@ -1268,8 +1257,6 @@ export const dict = {
   "settings.context.memory.storage.path": "{{path}}",
   "settings.context.memory.storage.enable": "Enable memory to create project memory files.",
   "settings.context.memory.inspect": "Inspiser",
-  "chat.memory.project.disabled": "Prosjektminne deaktivert",
-  "chat.memory.project.empty": "This project doesn't have any memory yet. It will start showing after you use Kilo.",
   "chat.memory.command.failed": "Minnekommando mislyktes",
   "chat.memory.updated": "Memory updated",
   "chat.memory.rebuild": "Memory index rebuilt",

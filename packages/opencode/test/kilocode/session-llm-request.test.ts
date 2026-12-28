@@ -141,13 +141,18 @@ describe("LLM request output tokens", () => {
       variants: input.variants,
     }) satisfies Provider.Model
 
-  const run = (input: { model: Provider.Model; variant?: string; flags?: Partial<RuntimeFlags.Info> }) =>
+  const run = (input: {
+    model: Provider.Model
+    variant?: string
+    flags?: Partial<RuntimeFlags.Info>
+    small?: boolean
+  }) =>
     Effect.gen(function* () {
       const flags = yield* RuntimeFlags.Service
       const result = yield* LLMRequestPrep.prepare({
         user: {
           ...user("code"),
-          model: { providerID: model.providerID, modelID: input.model.id, variant: input.variant },
+          model: { providerID: input.model.providerID, modelID: input.model.id, variant: input.variant },
         },
         sessionID: "ses_test",
         model: input.model,
@@ -155,16 +160,41 @@ describe("LLM request output tokens", () => {
         system: [],
         messages: [],
         tools: {},
-        provider: { id: model.providerID, name: "Test provider", source: "config", env: [], options: {}, models: {} },
+        provider: {
+          id: input.model.providerID,
+          name: "Test provider",
+          source: "config",
+          env: [],
+          options: {},
+          models: {},
+        },
         auth: undefined,
         plugin,
         flags: { ...flags, ...input.flags },
+        small: input.small,
         isWorkflow: false,
       })
       return result.params.maxOutputTokens
     })
 
   const adaptive = { high: { reasoning: { enabled: true, effort: "high" }, verbosity: "high" } }
+
+  it.instance("uses the Klepa catalog limit for DeepSeek Flash while respecting explicit and small requests", () =>
+    Effect.gen(function* () {
+      const id = "deepseek/deepseek-flash-latest"
+      const flash = {
+        ...model,
+        id: ModelV2.ID.make(id),
+        providerID: ProviderV2.ID.make("klepa"),
+        api: { ...model.api, id, npm: "@ai-sdk/openai-compatible" },
+        limit: { context: 1_000_000, output: 64_000 },
+      }
+      expect(yield* run({ model: flash })).toBe(64_000)
+      expect(yield* run({ model: flash, flags: { outputTokenMax: 4_096 } })).toBe(4_096)
+      expect(yield* run({ model: flash, small: true })).toBe(32_000)
+      expect(yield* run({ model: { ...flash, providerID: ProviderV2.ID.make("other") } })).toBe(32_000)
+    }),
+  )
 
   it.instance("requests the full output limit for Claude on the Kilo gateway", () =>
     Effect.gen(function* () {

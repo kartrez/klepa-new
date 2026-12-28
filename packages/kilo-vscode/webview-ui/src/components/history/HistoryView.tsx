@@ -12,7 +12,6 @@ import type { SessionInfo } from "../../types/messages"
 interface HistoryViewProps {
   onSelectSession: (id: string) => void
   onBack?: () => void
-  worktreeSessionIds?: Accessor<ReadonlySet<string> | undefined>
   /** Filter the Local tab to these session ids. */
   sessionIds?: Accessor<ReadonlySet<string> | undefined>
   /** Extra per-row actions rendered in the Local tab. */

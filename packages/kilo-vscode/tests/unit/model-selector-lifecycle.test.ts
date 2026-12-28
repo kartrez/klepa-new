@@ -123,6 +123,9 @@ describe("ModelSelector closed popup work", () => {
         state.setRecent([{ providerID: "kilo", modelID: "bravo" }])
         state.refresh([model("bravo"), model("delta")])
         assert.equal(state.triggerLabel(), "Bravo")
+        state.refresh([model("klepa/auto", "klepa")])
+        state.setValue({ providerID: "klepa", modelID: "klepa/auto" })
+        assert.equal(state.triggerLabel(), "klepa/auto")
         empty(state)
         assert.deepEqual(state.stats, { filters: 0, favorites: 0, usage: 0, recent: 0 })
       } finally { state.dispose() }

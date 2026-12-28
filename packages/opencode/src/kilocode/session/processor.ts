@@ -16,6 +16,7 @@ import type { ProviderV2 } from "@opencode-ai/core/provider"
 import { SessionRetry } from "@/session/retry"
 import { computeMetrics as computeMetricsHelper, type TokenRates } from "@/kilocode/session/metrics"
 import { InvalidArgumentsError } from "@/tool/tool"
+import { InvalidToolCallError } from "@/kilocode/session/invalid-tool-call"
 
 export type ReviewTelemetry = {
   mode: "review"
@@ -122,6 +123,13 @@ export namespace KiloSessionProcessor {
       const tel = suggestionReviewTelemetry(part.state.metadata)
       if (tel) return tel
     }
+  }
+
+  export function trackResponse({ info, parts }: MessageV2.WithParts, generatedID?: string) {
+    if (info.role !== "assistant" || info.id !== generatedID || info.error || info.summary) return
+    if (info.finish !== "stop" || !info.time.completed || parts.some((part) => part.type === "tool")) return
+    if (!parts.some((part) => part.type === "text" && !part.ignored && !part.synthetic && part.text.trim())) return
+    Telemetry.trackResponseSuccess(info.parentID)
   }
 
   /**
@@ -383,9 +391,9 @@ export namespace KiloSessionProcessor {
   }
 
   /**
-   * Consecutive invalid-argument failures allowed in one turn before it is
-   * aborted. A model that keeps re-issuing malformed calls never makes
-   * progress, so retrying it again only burns tokens (#14143).
+   * Consecutive invalid tool calls allowed in one turn before it is aborted.
+   * A model that keeps re-issuing malformed calls never makes progress, so
+   * retrying it again only burns tokens (#14143).
    */
   export const REPEATED_TOOL_FAILURE_LIMIT = 3
 
@@ -401,7 +409,7 @@ export namespace KiloSessionProcessor {
 
   export function malformedToolFailure(tool: string) {
     return new MessageV2.APIError({
-      message: `Stopped after ${REPEATED_TOOL_FAILURE_LIMIT} consecutive invalid-argument failures for the "${tool}" tool. The model kept re-issuing malformed input, so the turn was aborted to avoid burning tokens.`,
+      message: `Клёпа остановила задачу: модель ${REPEATED_TOOL_FAILURE_LIMIT} раза подряд неверно вызвала инструмент (последний — «${tool}»). Так деньги не тратятся на повторы. Уточните запрос или выберите другую модель.`,
       isRetryable: false,
     }).toObject()
   }
@@ -409,14 +417,14 @@ export namespace KiloSessionProcessor {
   /**
    * Circuit breaker for stuck tool validation. `inspect` returns a ready abort
    * error once the turn accumulates `REPEATED_TOOL_FAILURE_LIMIT` consecutive
-   * invalid-argument failures, regardless of which tool failed or how the
-   * malformed input differed. A completed tool call or any other tool failure
-   * clears the count, so unrelated errors and progress cannot trip it. Call
+   * invalid calls: wrong arguments, an unknown tool or unreadable JSON,
+   * regardless of which tool failed or how the malformed input differed.
+   * A completed tool call or any other tool failure clears the count, so unrelated errors and progress cannot trip it. Call
    * `reset` when a tool call completes.
    */
   export const malformedToolGuard = {
     inspect(key: string, error: unknown) {
-      if (!(error instanceof InvalidArgumentsError)) {
+      if (!(error instanceof InvalidArgumentsError || error instanceof InvalidToolCallError)) {
         malformed.delete(key)
         return undefined
       }

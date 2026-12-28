@@ -1,8 +1,18 @@
-/**
- * Re-fetches providers while an organization's Kilo catalog is unavailable.
- * The CLI recovers the catalog in the background but does not notify clients,
- * so without this the model picker would stay empty until a reload.
- */
+import type { ProviderFailure } from "@kilocode/sdk/v2/client"
+import { GPT_CHAT_BY_PROVIDER_ID } from "../shared/gpt-chat-by"
+
+export function shouldRetryCatalog(message?: { kiloUnavailable?: boolean; failures?: ProviderFailure[] } | null) {
+  if (message?.kiloUnavailable) return true
+  return (
+    message?.failures?.some(({ providerID, kind, status }) => {
+      if (providerID !== GPT_CHAT_BY_PROVIDER_ID) return false
+      if (kind === "network" || kind === "schema") return true
+      return kind === "http" && (status === 408 || status === 429 || (status ?? 0) >= 500)
+    }) ?? false
+  )
+}
+
+/** Refresh the picker after a transient catalog failure, even when no events arrive. */
 export function createCatalogRetry(opts: {
   refresh: () => void
   schedule?: (run: () => void, ms: number) => () => void
