@@ -35,7 +35,7 @@ export function configFeatures(
     autocomplete: false,
     backgroundSubagents: false,
     speechToText: false,
-    marketplace: true,
+    marketplace: false,
     remoteControl: false,
     integratedBrowser: false,
     projectMemory: false,

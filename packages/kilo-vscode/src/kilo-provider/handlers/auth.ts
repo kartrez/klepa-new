@@ -100,7 +100,7 @@ function loginStart(ctx: AuthContext) {
   }
 }
 
-export const BACKEND_STARTING_ERROR = "The Kilo backend is still starting. Retry in a moment."
+export const BACKEND_STARTING_ERROR = "The Klepa AI backend is still starting. Retry in a moment."
 
 /**
  * Handle login via the provider OAuth device-auth flow.

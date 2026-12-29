@@ -35,10 +35,11 @@ describe("Kilo OAuth branding", () => {
     }
   })
 
-  test("MCP OAuth callback page uses Kilo branding", async () => {
+  test("MCP OAuth callback page uses Klepa branding", async () => {
     const src = await Bun.file(path.join(root, "src", "mcp", "oauth-callback.ts")).text()
 
-    expect(src).toContain("return to Kilo")
+    expect(src).toContain("return to Klepa")
+    expect(src).not.toMatch(/return to Kilo\b/)
     expect(src).not.toContain("return to OpenCode")
   })
 })

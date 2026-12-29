@@ -9,6 +9,7 @@ import path from "path"
 import z from "zod"
 import type { Agent } from "../../src/agent/agent"
 import { Provider } from "@/provider/provider"
+import { routeKlepa } from "../kilocode/lib/klepa-route" // kilocode_change
 
 import { Session } from "@/session/session"
 import { LLM } from "../../src/session/llm"
@@ -1417,6 +1418,7 @@ for (const scenario of ["restart", "completed tool", "partial tool", "mixed tool
       provideTmpdirServer(
         ({ dir, llm }) =>
           Effect.gen(function* () {
+            yield* routeKlepa(llm.url)
             const { processors, session, provider } = yield* boot()
             const database = yield* Database.Service
             const chat = yield* session.create({})

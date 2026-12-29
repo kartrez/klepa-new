@@ -3984,7 +3984,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           const base = `${w.path}\n  ${w.message}`
           return w.detail ? `${base}\n  ${w.detail}` : base
         })
-        const channel = vscode.window.createOutputChannel("Kilo Config Warnings")
+        const channel = vscode.window.createOutputChannel("Klepa Config Warnings")
         channel.clear()
         channel.appendLine(lines.join("\n\n"))
         channel.show()
@@ -6034,7 +6034,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       const detail = err instanceof Error && err.message ? err.message : "See extension logs for details."
       vscode.window.showErrorMessage(
         status === 503
-          ? "Project reloaded, but Kilo could not refresh the organization policy. Retry /reload."
+          ? "Project reloaded, but Klepa AI could not refresh the organization policy. Retry /reload."
           : `Reload failed. ${detail}`,
       )
       if (status === 503) {

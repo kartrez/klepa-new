@@ -11,6 +11,7 @@ import { Component, For } from "solid-js"
 import { IconButton } from "@kilocode/kilo-ui/icon-button"
 import { Tooltip } from "@kilocode/kilo-ui/tooltip"
 import { useVSCode } from "../../context/vscode"
+import { useConfig } from "../../context/config"
 import { useLanguage } from "../../context/language"
 import { TelemetryEventName } from "../../../../src/services/telemetry/types"
 
@@ -31,6 +32,7 @@ interface Action {
 export const SidebarTopBar: Component<SidebarTopBarProps> = (props) => {
   const vscode = useVSCode()
   const language = useLanguage()
+  const { features } = useConfig()
 
   // Mirrors the telemetry the native toolbar buttons used to record, so analytics aren't lost.
   const track = (button: string) =>
@@ -43,17 +45,26 @@ export const SidebarTopBar: Component<SidebarTopBarProps> = (props) => {
   const open = (type: "openAgentManager" | "openMarketplacePanel" | "openSettingsPanel") =>
     vscode.postMessage({ type })
 
-  const actions: Action[] = [
+  const actions = (): Action[] => [
     { key: "newTask", icon: "plus", button: "new_task", run: () => props.onNewTask() },
     { key: "history", icon: "history", button: "history", run: () => props.onHistory() },
     { key: "agentManager", icon: "organization", button: "agent_manager", run: () => open("openAgentManager") },
-    { key: "marketplace", icon: "extensions", button: "marketplace", run: () => open("openMarketplacePanel") },
+    ...(features().marketplace
+      ? [
+          {
+            key: "marketplace",
+            icon: "extensions" as const,
+            button: "marketplace",
+            run: () => open("openMarketplacePanel"),
+          },
+        ]
+      : []),
     { key: "settings", icon: "settings-gear", button: "settings", run: () => open("openSettingsPanel") },
   ]
 
   return (
     <div class="sidebar-top-bar" role="toolbar" aria-label={language.t("sidebar.topBar.label")}>
-      <For each={actions}>
+      <For each={actions()}>
         {(action) => {
           const label = language.t(`sidebar.topBar.${action.key}`)
           return (

@@ -7,6 +7,7 @@ import { SessionID, MessageID, PartID } from "../../src/session/schema"
 import { ProviderV2 } from "@opencode-ai/core/provider"
 import { ModelV2 } from "@opencode-ai/core/model"
 import { ProviderTest } from "../fake/provider"
+import { brandPrompt } from "../../src/kilocode/klepa-brand"
 import { patchAgents } from "../../src/kilocode/agent"
 import PROMPT_ASK from "../../src/agent/prompt/ask.txt"
 
@@ -25,25 +26,25 @@ describe("SystemPrompt.provider", () => {
     test("anthropic prompt is selected when model.prompt is 'anthropic'", () => {
       const model = ProviderTest.model({ prompt: "anthropic" })
       const result = SystemPrompt.provider(model)
-      expect(result).toEqual([PROMPT_ANTHROPIC])
+      expect(result).toEqual([brandPrompt(PROMPT_ANTHROPIC)])
     })
 
     test("default prompt is selected when model.prompt is 'anthropic_without_todo'", () => {
       const model = ProviderTest.model({ prompt: "anthropic_without_todo" })
       const result = SystemPrompt.provider(model)
-      expect(result).toEqual([PROMPT_DEFAULT])
+      expect(result).toEqual([brandPrompt(PROMPT_DEFAULT)])
     })
 
     test("beast prompt is selected when model.prompt is 'beast'", () => {
       const model = ProviderTest.model({ prompt: "beast" })
       const result = SystemPrompt.provider(model)
-      expect(result).toEqual([PROMPT_BEAST])
+      expect(result).toEqual([brandPrompt(PROMPT_BEAST)])
     })
 
     test("codex prompt is selected when model.prompt is 'codex'", () => {
       const model = ProviderTest.model({ prompt: "codex" })
       const result = SystemPrompt.provider(model)
-      expect(result).toEqual([PROMPT_CODEX])
+      expect(result).toEqual([brandPrompt(PROMPT_CODEX)])
     })
 
     test("GPT-5.5 prompt is selected from prompt metadata", () => {
@@ -52,13 +53,13 @@ describe("SystemPrompt.provider", () => {
         api: { id: "provider-specific-model", url: "https://example.com", npm: "@ai-sdk/openai" },
       })
       const result = SystemPrompt.provider(model)
-      expect(result).toEqual([PROMPT_GPT55])
+      expect(result).toEqual([brandPrompt(PROMPT_GPT55)])
     })
 
     test("gemini prompt is selected when model.prompt is 'gemini'", () => {
       const model = ProviderTest.model({ prompt: "gemini" })
       const result = SystemPrompt.provider(model)
-      expect(result).toEqual([PROMPT_GEMINI])
+      expect(result).toEqual([brandPrompt(PROMPT_GEMINI)])
       expect(PROMPT_GEMINI).toContain("filePath argument")
       expect(PROMPT_GEMINI).not.toContain("file_path argument")
     })
@@ -66,7 +67,7 @@ describe("SystemPrompt.provider", () => {
     test("trinity prompt is selected when model.prompt is 'trinity'", () => {
       const model = ProviderTest.model({ prompt: "trinity" })
       const result = SystemPrompt.provider(model)
-      expect(result).toEqual([PROMPT_TRINITY])
+      expect(result).toEqual([brandPrompt(PROMPT_TRINITY)])
     })
 
     test("model.prompt takes precedence over model.api.id heuristic", () => {
@@ -77,7 +78,7 @@ describe("SystemPrompt.provider", () => {
         api: { id: "anthropic/claude-4-opus", url: "https://example.com", npm: "@ai-sdk/anthropic" },
       })
       const result = SystemPrompt.provider(model)
-      expect(result).toEqual([PROMPT_BEAST])
+      expect(result).toEqual([brandPrompt(PROMPT_BEAST)])
     })
 
     test("model.api.id heuristic is used when model.prompt is undefined", () => {
@@ -86,7 +87,7 @@ describe("SystemPrompt.provider", () => {
         api: { id: "anthropic/claude-4-opus", url: "https://example.com", npm: "@ai-sdk/anthropic" },
       })
       const result = SystemPrompt.provider(model)
-      expect(result).toEqual([PROMPT_ANTHROPIC])
+      expect(result).toEqual([brandPrompt(PROMPT_ANTHROPIC)])
     })
 
     test("Ling fallback runs after upstream model id heuristics", () => {
@@ -95,7 +96,7 @@ describe("SystemPrompt.provider", () => {
         api: { id: "gpt-5-ling", url: "https://example.com", npm: "@ai-sdk/openai" },
       })
       const result = SystemPrompt.provider(model)
-      expect(result).toEqual([PROMPT_GPT])
+      expect(result).toEqual([brandPrompt(PROMPT_GPT)])
     })
 
     test("Ling fallback is selected after upstream heuristics miss", () => {
@@ -104,7 +105,7 @@ describe("SystemPrompt.provider", () => {
         api: { id: "ling-2", url: "https://example.com", npm: "@ai-sdk/openai" },
       })
       const result = SystemPrompt.provider(model)
-      expect(result).toEqual([PROMPT_LING])
+      expect(result).toEqual([brandPrompt(PROMPT_LING)])
     })
 
     test("GPT-5.5 model ids are not prompt-special without metadata", () => {
@@ -113,7 +114,7 @@ describe("SystemPrompt.provider", () => {
         api: { id: "gpt-5.5", url: "https://example.com", npm: "@ai-sdk/openai" },
       })
       const result = SystemPrompt.provider(model)
-      expect(result).toEqual([PROMPT_GPT])
+      expect(result).toEqual([brandPrompt(PROMPT_GPT)])
     })
 
     test("codex prompt metadata still wins for GPT-5.5 model ids", () => {
@@ -122,7 +123,7 @@ describe("SystemPrompt.provider", () => {
         api: { id: "gpt-5.5", url: "https://example.com", npm: "@ai-sdk/openai" },
       })
       const result = SystemPrompt.provider(model)
-      expect(result).toEqual([PROMPT_CODEX])
+      expect(result).toEqual([brandPrompt(PROMPT_CODEX)])
     })
 
     test("older Codex model ids keep the Codex prompt", () => {
@@ -131,7 +132,7 @@ describe("SystemPrompt.provider", () => {
         api: { id: "gpt-5.1-codex", url: "https://example.com", npm: "@ai-sdk/openai" },
       })
       const result = SystemPrompt.provider(model)
-      expect(result).toEqual([PROMPT_CODEX])
+      expect(result).toEqual([brandPrompt(PROMPT_CODEX)])
     })
   })
 })

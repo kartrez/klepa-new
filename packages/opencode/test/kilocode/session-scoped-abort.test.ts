@@ -18,6 +18,7 @@ import { SessionStatus } from "@/session/status"
 import { provideTmpdirServer } from "../fixture/fixture"
 import { awaitWithTimeout, pollWithTimeout, testEffect } from "../lib/effect"
 import { raw, reply, TestLLMServer } from "../lib/llm-server"
+import { routeKlepa } from "./lib/klepa-route"
 
 const it = testEffect(
   LayerNode.compile(
@@ -272,6 +273,7 @@ it.live(
     provideTmpdirServer(
       ({ dir, llm }) =>
         Effect.gen(function* () {
+          yield* routeKlepa(llm.url)
           const prompt = yield* SessionPrompt.Service
           const sessions = yield* Session.Service
           const chat = yield* sessions.create({ title: "Timeout recovery" })

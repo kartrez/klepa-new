@@ -4,6 +4,14 @@ out/**
 node_modules/**
 src/**
 webview-ui/**
+.storybook/**
+docs/**
+tests/**
+playwright.config.ts
+bunfig.toml
+knip.json
+fantasticonrc.js
+assets/icons/font-source/**
 script/**
 .gitignore
 .yarnrc

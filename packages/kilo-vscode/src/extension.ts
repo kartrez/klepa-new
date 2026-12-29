@@ -11,6 +11,7 @@ import { DiffSourceCatalog } from "./diff/sources/catalog"
 import { DiffVirtualProvider } from "./DiffVirtualProvider"
 import { SettingsEditorProvider } from "./SettingsEditorProvider"
 import { MarketplacePanelProvider } from "./MarketplacePanelProvider"
+import { configFeatures } from "./features"
 import { SubAgentViewerProvider } from "./SubAgentViewerProvider"
 import { EXTENSION_DISPLAY_NAME } from "./constants"
 import { KiloConnectionService } from "./services/cli-backend"
@@ -342,8 +343,12 @@ export async function activate(context: vscode.ExtensionContext) {
   const settingsEditorProvider = new SettingsEditorProvider(context.extensionUri, connectionService, context, {
     ...agentManagerProvider.settings,
   })
-  const marketplacePanelProvider = new MarketplacePanelProvider(context.extensionUri, connectionService, context)
-  context.subscriptions.push(settingsEditorProvider, marketplacePanelProvider)
+  // Kilo's catalog is off; turning it on also needs its bundle back in esbuild.js.
+  const marketplacePanelProvider = configFeatures().marketplace
+    ? new MarketplacePanelProvider(context.extensionUri, connectionService, context)
+    : undefined
+  context.subscriptions.push(settingsEditorProvider)
+  if (marketplacePanelProvider) context.subscriptions.push(marketplacePanelProvider)
 
   // Create sub-agent viewer provider (read-only editor panel for sub-agent sessions)
   const subAgentViewerProvider = new SubAgentViewerProvider(context.extensionUri, connectionService, context)
@@ -362,7 +367,9 @@ export async function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.window.registerWebviewPanelSerializer(MarketplacePanelProvider.viewType, {
       deserializeWebviewPanel(panel: vscode.WebviewPanel) {
-        marketplacePanelProvider.deserializePanel(panel)
+        // A panel left open by an older version has no catalog behind it any more.
+        if (!marketplacePanelProvider) panel.dispose()
+        marketplacePanelProvider?.deserializePanel(panel)
         return Promise.resolve()
       },
     }),
@@ -450,7 +457,7 @@ export async function activate(context: vscode.ExtensionContext) {
       agentManagerProvider.openPanel()
     }),
     vscode.commands.registerCommand("kilo-code.new.marketplaceButtonClicked", (directory?: string | null) => {
-      marketplacePanelProvider.openPanel(directory)
+      marketplacePanelProvider?.openPanel(directory)
     }),
     vscode.commands.registerCommand("kilo-code.new.historyButtonClicked", () => {
       const tab = activeTabProvider()

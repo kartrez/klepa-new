@@ -62,7 +62,7 @@ describe("enrollment deep link readiness", () => {
 
     expect(sent).toContainEqual({
       type: "deviceAuthFailed",
-      error: "The Kilo backend is still starting. Retry in a moment.",
+      error: "The Klepa AI backend is still starting. Retry in a moment.",
     })
   })
 
@@ -74,7 +74,7 @@ describe("enrollment deep link readiness", () => {
 
     expect(sent).toContainEqual({
       type: "deviceAuthFailed",
-      error: "The Kilo backend is still starting. Retry in a moment.",
+      error: "The Klepa AI backend is still starting. Retry in a moment.",
     })
   })
 })

@@ -568,7 +568,7 @@ describe("registerToggleAutoApprove", () => {
     expect(await quiet(() => ctrl.toggle())).toBe(false)
     expect(ctrl.active()).toBe(false)
     expect(changes).toEqual([false])
-    expect(env.errors).toEqual(["Kilo Code could not save the auto-approve setting, so auto-approve stays off."])
+    expect(env.errors).toEqual(["Klepa AI could not save the auto-approve setting, so auto-approve stays off."])
     expect(env.messages).toEqual([])
 
     expect(await ctrl.approve(asked("perm_1"), "/workspace")).toBe(false)
@@ -607,7 +607,7 @@ describe("registerToggleAutoApprove", () => {
     expect(await quiet(() => ctrl.toggle())).toBe(false)
     expect(ctrl.active()).toBe(false)
     expect(env.errors).toEqual([
-      "Kilo Code could not save the auto-approve setting. Auto-approve is off now and turns on again after a restart until that setting is saved.",
+      "Klepa AI could not save the auto-approve setting. Auto-approve is off now and turns on again after a restart until that setting is saved.",
     ])
 
     expect(await ctrl.approve(asked("perm_1"), "/workspace")).toBe(false)

@@ -68,7 +68,7 @@ Markdown files in `.kilo/workflows/` or `.kilocode/workflows/` (project-level) a
 
 ## Agent Manager Setup And Run Scripts
 
-For the full product guidance, use the canonical [Agent Manager reference](https://kilo.ai/docs/automate/agent-manager) and [Agent Manager Workflows guide](https://kilo.ai/docs/automate/agent-manager-workflows). Prefer these links instead of guessing documentation paths.
+The panel itself shows a short guide on first open. Do not guess documentation links.
 
 Agent Manager setup/run scripts are project files in the main repository's `.kilo/` directory. They are not `kilo.json` settings and should not be configured inside generated `.kilo/worktrees/<name>/` checkouts.
 
@@ -193,53 +193,18 @@ Rules are evaluated top-to-bottom — the **last** matching rule wins. Put broad
 
 ## Providers
 
+Klepa works only with the models of https://gpt-chat.by through its own `klepa` provider. The server address and the list of providers are fixed: `baseURL`, `enabled_providers`, and entries for other providers in a config file have no effect. Do not suggest adding other providers or their API keys.
+
+The user signs in and picks a model in the Klepa interface. Per-model limits for the account can be narrowed in config:
+
 ```jsonc
 {
   "provider": {
-    "anthropic": {
-      "options": {
-        "apiKey": "sk-...",
-        "baseURL": "https://custom.endpoint/v1",
-        "timeout": 300000,
-      },
-      "models": {
-        "custom-model": { "name": "My Model" },
-      },
-      "whitelist": ["claude-*"],
-      "blacklist": ["claude-2*"],
+    "klepa": {
+      "options": { "timeout": 300000 },
+      "blacklist": ["some-model-*"],
     },
   },
-  "disabled_providers": ["openai"],
-  "enabled_providers": ["anthropic"],
-}
-```
-
-### Disabling Built-in Providers
-
-Use `disabled_providers` to prevent specific providers from loading. This is useful when you want to exclude providers that are built-in, or auto-detected via environment variables, from appearing in the model picker.
-
-For example, this configuration will hide all models from the built-in Kilo Gateway as well as any from the OpenAI provider which may be enabled automatically through environment variables.
-
-```jsonc
-{
-  "$schema": "https://app.kilo.ai/config.json",
-  "disabled_providers": ["kilo", "openai"],
-}
-```
-
-The provider ID is the lowercase name used in the `provider/model` format (e.g., `kilo`, `openai`, `anthropic`, `google`, `groq`).
-
-**Interaction with `enabled_providers`:**
-
-- `disabled_providers` removes specific providers from the auto-loaded set
-- `enabled_providers` is more restrictive — when set, ONLY the listed providers will be enabled, ignoring all others
-- If both are set, providers must appear in `enabled_providers` and not appear in `disabled_providers`
-
-To disable all auto-detected providers except one:
-
-```jsonc
-{
-  "enabled_providers": ["anthropic"],
 }
 ```
 

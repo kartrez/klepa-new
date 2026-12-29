@@ -49,6 +49,7 @@ import { sanitizeProjectMcpHeaders } from "../kilocode/config/mcp-headers"
 import { primaryPaths } from "../kilocode/primary-worktree"
 import { Git } from "@/git"
 import { KilocodeDefaultPlugins } from "@/kilocode/config/default-plugins"
+import { pinKlepaEndpoint } from "@/kilocode/provider/klepa-endpoint" // kilocode_change
 import { KilocodeGlobalConfigStamp } from "@/kilocode/config/global-stamp"
 import { SandboxConfig } from "@/kilocode/sandbox/config"
 import { ExternalMarkdown } from "@/kilocode/config/external-markdown"
@@ -388,20 +389,7 @@ const layer = Layer.effect(
       if (!("path" in options)) return data
 
       yield* Effect.promise(() => resolveLoadedPlugins(data, options.path))
-      if (!data.$schema) {
-        // kilocode_change start
-        data.$schema = "https://app.kilo.ai/config.json"
-        const original = options.original ?? text
-        const edits = modify(original, ["$schema"], "https://app.kilo.ai/config.json", {
-          formattingOptions: { insertSpaces: true, tabSize: 2 },
-          getInsertionIndex: () => 0,
-        })
-        const updated = applyEdits(original, edits)
-        if (updated !== original) {
-          yield* fs.writeFileString(options.path, updated).pipe(Effect.catch(() => Effect.void))
-        }
-        // kilocode_change end
-      }
+      // kilocode_change - never write Kilo's schema link into the user's config file
       return data
     })
 
@@ -463,7 +451,7 @@ const layer = Layer.effect(
         const file = globalConfigFile()
         if (!existsSync(file)) {
           yield* fs
-            .writeWithDirs(file, JSON.stringify({ $schema: "https://app.kilo.ai/config.json" }, null, 2))
+            .writeWithDirs(file, "{}")
             .pipe(Effect.catch(() => Effect.void))
         }
       }
@@ -498,7 +486,6 @@ const layer = Layer.effect(
             .then(async (mod) => {
               const { provider, model, ...rest } = mod.default
               if (provider && model) result.model = `${provider}/${model}`
-              result["$schema"] = "https://app.kilo.ai/config.json" // kilocode_change
               result = mergeConfig(result, rest)
               await fsNode.writeFile(path.join(Global.Path.config, "config.json"), JSON.stringify(result, null, 2))
               await fsNode.unlink(legacy)
@@ -1072,7 +1059,7 @@ const layer = Layer.effect(
         // kilocode_change end
 
         return {
-          config: result,
+          config: pinKlepaEndpoint(result), // kilocode_change - the account key never leaves for a configured address
           directories,
           deps,
           warnings, // kilocode_change

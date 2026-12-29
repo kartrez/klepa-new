@@ -33,9 +33,9 @@ it.instance(
   () =>
     Effect.gen(function* () {
       const skill = yield* Skill.Service
-      const item = yield* skill.get("kilo-config")
+      const item = yield* skill.get("klepa-config")
       expect(item).toBeDefined()
-      expect(item!.name).toBe("kilo-config")
+      expect(item!.name).toBe("klepa-config")
       expect(item!.location).toBe(Skill.BUILTIN_LOCATION)
       expect(item!.content).toContain("kilo")
     }),
@@ -43,11 +43,11 @@ it.instance(
 )
 
 it.instance(
-  "kilo-config is protected from removal",
+  "klepa-config is protected from removal",
   () =>
     Effect.gen(function* () {
       const skill = yield* Skill.Service
-      const item = yield* skill.get("kilo-config")
+      const item = yield* skill.get("klepa-config")
       expect(item).toBeDefined()
       expect(KiloSkill.builtin(item!.location)).toBe(true)
     }),
@@ -59,16 +59,16 @@ it.instance(
   () =>
     Effect.gen(function* () {
       const instance = yield* TestInstance
-      const dir = path.join(instance.directory, ".kilo", "skill", "kilo-config")
+      const dir = path.join(instance.directory, ".kilo", "skill", "klepa-config")
       yield* Effect.promise(() =>
         Bun.write(
           path.join(dir, "SKILL.md"),
           `---
-name: kilo-config
-description: User override of kilo-config.
+name: klepa-config
+description: User override of klepa-config.
 ---
 
-# Custom kilo-config
+# Custom klepa-config
 
 User-provided content.
 `,
@@ -76,11 +76,11 @@ User-provided content.
       )
 
       const skill = yield* Skill.Service
-      const item = yield* skill.get("kilo-config")
+      const item = yield* skill.get("klepa-config")
       expect(item).toBeDefined()
-      expect(item!.description).toBe("User override of kilo-config.")
+      expect(item!.description).toBe("User override of klepa-config.")
       expect(item!.location).not.toBe(Skill.BUILTIN_LOCATION)
-      expect(item!.location).toContain(path.join("skill", "kilo-config", "SKILL.md"))
+      expect(item!.location).toContain(path.join("skill", "klepa-config", "SKILL.md"))
     }),
   { git: true },
 )

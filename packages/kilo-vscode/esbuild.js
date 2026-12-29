@@ -7,6 +7,7 @@ const core = require("@babel/core")
 const solid = require("babel-preset-solid")
 const ts = require("@babel/preset-typescript")
 const playwright = require("./script/playwright-runtime")
+const { klepaBrandPlugin } = require("./script/klepa-brand")
 
 const production = process.argv.includes("--production")
 const watch = process.argv.includes("--watch")
@@ -427,7 +428,7 @@ function getExtensionConfig() {
     outfile: "dist/extension.js",
     external: ["vscode"],
     logLevel: "silent",
-    plugins: [playwright, ...(watch ? [esbuildProblemMatcherPlugin] : [])],
+    plugins: [klepaBrandPlugin, playwright, ...(watch ? [esbuildProblemMatcherPlugin] : [])],
   }
 }
 
@@ -435,7 +436,6 @@ function getWebviewsConfig() {
   return {
     entryPoints: {
       "agent-manager": "webview-ui/agent-manager/index.tsx",
-      marketplace: "webview-ui/marketplace/index.tsx",
       "diff-viewer": "webview-ui/diff-viewer/index.tsx",
       documents: "webview-ui/documents/index.tsx",
       "diff-virtual": "webview-ui/diff-virtual/index.tsx",
@@ -455,6 +455,7 @@ function getWebviewsConfig() {
       ".ttf": "file",
     },
     plugins: [
+      klepaBrandPlugin,
       solidDedupePlugin,
       pierreWorkerAliasPlugin,
       markdownWorkerUrlPlugin,

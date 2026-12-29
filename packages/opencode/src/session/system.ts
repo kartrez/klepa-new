@@ -29,21 +29,28 @@ import SOUL from "../kilocode/soul.txt"
 import type { EditorContext } from "../kilocode/editor-context"
 import { KilocodeSystemPrompt } from "../kilocode/system-prompt"
 import { isLing } from "../kilocode/model-match"
+import { brandPrompt } from "../kilocode/klepa-brand"
 import { Config } from "@/config/config"
 import * as KiloReference from "@/kilocode/reference"
 // kilocode_change end
 
 // kilocode_change start
 export function instructions() {
-  return PROMPT_CODEX.trim()
+  return brandPrompt(PROMPT_CODEX).trim()
 }
 
 export function soul() {
-  return SOUL.trim()
+  return brandPrompt(SOUL).trim()
 }
 // kilocode_change end
 
+// kilocode_change start - upstream prompts introduce the agent as Kilo
 export function provider(model: Provider.Model) {
+  return select(model).map(brandPrompt)
+}
+// kilocode_change end
+
+function select(model: Provider.Model) { // kilocode_change
   // kilocode_change start
   function prompt() {
     switch (model.prompt) {

@@ -9,7 +9,6 @@ import type {
   SkillMarketplaceItem,
 } from "./schema"
 
-const DEFAULT_BASE_URL = "https://api.kilo.ai/api/marketplace"
 const CACHE_TTL = 300_000
 const MAX_RETRIES = 3
 const TIMEOUT = 10_000
@@ -33,7 +32,7 @@ const cache = new Map<string, CacheEntry>()
 // Read the base URL per call (not at module load) so a test/enterprise override via
 // KILO_MARKETPLACE_BASE_URL is honored regardless of import order.
 function baseUrl(opts: FetchOptions) {
-  return opts.baseUrl ?? process.env["KILO_MARKETPLACE_BASE_URL"] ?? DEFAULT_BASE_URL
+  return opts.baseUrl ?? process.env["KILO_MARKETPLACE_BASE_URL"]
 }
 
 export function kebabToTitleCase(str: string): string {
@@ -105,7 +104,9 @@ async function fetchText(url: string, kind: string, fetcher: Fetch, attempt = 0)
 }
 
 async function fetchKind<T>(kind: string, path: string, map: (item: Record<string, unknown>) => T, opts: FetchOptions) {
+  // Klepa has no catalog of its own and never asks Kilo's one.
   const root = baseUrl(opts)
+  if (!root) return []
   const key = `${root}:${kind}`
   const hit = cached(key)
   if (hit) {

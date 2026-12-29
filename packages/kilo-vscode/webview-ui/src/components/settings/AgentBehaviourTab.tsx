@@ -69,8 +69,16 @@ interface Props {
 
 const AgentBehaviourTab: Component<Props> = (props) => {
   const language = useLanguage()
-  const { config, collections, settings, updateConfig, updateGlobalConfig, updateProjectConfig, updateSetting } =
-    useConfig()
+  const {
+    config,
+    collections,
+    settings,
+    features,
+    updateConfig,
+    updateGlobalConfig,
+    updateProjectConfig,
+    updateSetting,
+  } = useConfig()
   const session = useSession()
   const dialog = useDialog()
   const vscode = useVSCode()
@@ -431,9 +439,11 @@ const AgentBehaviourTab: Component<Props> = (props) => {
             <Button variant="ghost" size="small" onClick={triggerImport}>
               {language.t("settings.agentBehaviour.importMode")}
             </Button>
-            <Button variant="ghost" size="small" onClick={browse}>
-              {language.t("settings.agentBehaviour.mcpBrowseMarketplace")}
-            </Button>
+            <Show when={features().marketplace}>
+              <Button variant="ghost" size="small" onClick={browse}>
+                {language.t("settings.agentBehaviour.mcpBrowseMarketplace")}
+              </Button>
+            </Show>
             <Button variant="secondary" size="small" onClick={() => setAgentView("create")}>
               {language.t("settings.agentBehaviour.createMode")}
             </Button>
@@ -715,9 +725,11 @@ const AgentBehaviourTab: Component<Props> = (props) => {
             "margin-bottom": "8px",
           }}
         >
-          <Button variant="secondary" size="small" onClick={browse}>
-            {language.t("settings.agentBehaviour.mcpBrowseMarketplace")}
-          </Button>
+          <Show when={features().marketplace}>
+            <Button variant="secondary" size="small" onClick={browse}>
+              {language.t("settings.agentBehaviour.mcpBrowseMarketplace")}
+            </Button>
+          </Show>
         </div>
         <Show
           when={mcpEntries().length > 0}
@@ -1007,9 +1019,11 @@ const AgentBehaviourTab: Component<Props> = (props) => {
           "margin-bottom": "8px",
         }}
       >
-        <Button variant="secondary" size="small" onClick={browse}>
-          {language.t("settings.agentBehaviour.mcpBrowseMarketplace")}
-        </Button>
+        <Show when={features().marketplace}>
+          <Button variant="secondary" size="small" onClick={browse}>
+            {language.t("settings.agentBehaviour.mcpBrowseMarketplace")}
+          </Button>
+        </Show>
       </div>
       {/* Discovered skills */}
       <h4 style={{ "margin-top": "0", "margin-bottom": "8px" }}>

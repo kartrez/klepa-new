@@ -111,8 +111,8 @@ export const layer: Layer.Layer<
     })
 
     const fetchKlepaModels = Effect.fn("ModelCache.fetchKlepaModels")(function* (options: Options) {
-      const baseURL = options.baseURL ?? GPT_CHAT_BY_API_BASE
-      const url = `${baseURL.replace(/\/+$/, "")}/${KLEPA_MODELS_PATH}`
+      // The request carries the account key, so its address never comes from settings.
+      const url = `${GPT_CHAT_BY_API_BASE.replace(/\/+$/, "")}/${KLEPA_MODELS_PATH}`
       const request = HttpClientRequest.get(url).pipe(HttpClientRequest.acceptJson)
       const response = yield* (options.apiKey
         ? request.pipe(HttpClientRequest.bearerToken(options.apiKey))

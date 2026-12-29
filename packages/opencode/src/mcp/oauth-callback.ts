@@ -11,11 +11,12 @@ const log = Log.create({ service: "mcp.oauth-callback" }) // kilocode_change
 let currentPort = OAUTH_CALLBACK_PORT
 let currentPath = OAUTH_CALLBACK_PATH
 
+// kilocode_change start - Klepa pages
 const HTML_SUCCESS = `<!DOCTYPE html>
 <html>
 <head>
   <!-- kilocode_change start -->
-  <title>Kilo - Authorization Successful</title>
+  <title>Klepa - Authorization Successful</title>
   <!-- kilocode_change end -->
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background: #1a1a2e; color: #eee; }
@@ -28,7 +29,7 @@ const HTML_SUCCESS = `<!DOCTYPE html>
   <div class="container">
     <h1>Authorization Successful</h1>
     <!-- kilocode_change start -->
-    <p>You can close this window and return to Kilo.</p>
+    <p>You can close this window and return to Klepa.</p>
     <!-- kilocode_change end -->
   </div>
   <script>setTimeout(() => window.close(), 2000);</script>
@@ -39,7 +40,7 @@ const HTML_ERROR = (error: string) => `<!DOCTYPE html>
 <html>
 <head>
   <!-- kilocode_change start -->
-  <title>Kilo - Authorization Failed</title>
+  <title>Klepa - Authorization Failed</title>
   <!-- kilocode_change end -->
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background: #1a1a2e; color: #eee; }
@@ -57,6 +58,7 @@ const HTML_ERROR = (error: string) => `<!DOCTYPE html>
   </div>
 </body>
 </html>`
+// kilocode_change end
 
 interface PendingAuth {
   resolve: (code: string) => void

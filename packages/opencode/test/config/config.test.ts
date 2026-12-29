@@ -319,13 +319,13 @@ it.instance("falls back to generic username when system user info is unavailable
   }),
 )
 
-it.effect("creates global jsonc config with schema when no global configs exist", () =>
+it.effect("creates an empty global jsonc config when no global configs exist", () =>
   withGlobalConfig({}, ({ dir }) =>
     Effect.gen(function* () {
       yield* Config.use.get().pipe(provideInstanceEffect(dir))
 
       const content = yield* FSUtil.use.readFileString(path.join(dir, "kilo.jsonc")) // kilocode_change
-      expect(content).toContain('"$schema": "https://app.kilo.ai/config.json"') // kilocode_change
+      expect(content.trim()).toBe("{}") // kilocode_change - no link to Kilo's schema
     }).pipe(Effect.provide(testInstanceStoreLayer), Effect.provide(LayerNode.compile(CrossSpawnSpawner.node))),
   ),
 )
@@ -758,45 +758,34 @@ it.instance("rejects environment variable substitution in project config", () =>
   ),
 )
 
-it.instance("injects $schema into config without existing schema", () =>
+// kilocode_change start - Klepa never writes a link to Kilo's schema into the user's files
+it.instance("leaves a config without $schema untouched", () =>
   Effect.gen(function* () {
     const test = yield* TestInstance
-    // Config without $schema - should trigger auto-add
-    yield* FSUtil.use.writeWithDirs(path.join(test.directory, "kilo.json"), JSON.stringify({ username: "test-user" }))
-    const config = yield* Config.use.get()
-    expect(config.username).toBe("test-user")
-    expect(config.$schema).toBe("https://app.kilo.ai/config.json")
-
-    // Read the file to verify $schema was injected
-    const content = yield* FSUtil.use.readFileString(path.join(test.directory, "kilo.json"))
-    expect(content).toContain('"$schema": "https://app.kilo.ai/config.json"')
-    const schemaIndex = content.indexOf('"$schema"')
-    const usernameIndex = content.indexOf('"username"')
-    expect(schemaIndex).toBeLessThan(usernameIndex)
-  }),
-)
-
-it.instance("injects $schema into comment-first JSONC config", () =>
-  Effect.gen(function* () {
-    const test = yield* TestInstance
-    // Config with leading comment - regex-based injection would fail
-    yield* FSUtil.use.writeWithDirs(
-      path.join(test.directory, "kilo.jsonc"),
-      '// project config\n{\n  "model": "test/model"\n}\n',
-    )
+    const file = path.join(test.directory, "kilo.jsonc")
+    const text = '// project config\n{\n  "model": "test/model"\n}\n'
+    yield* FSUtil.use.writeWithDirs(file, text)
     const config = yield* Config.use.get()
     expect(config.model).toBe("test/model")
-    expect(config.$schema).toBe("https://app.kilo.ai/config.json")
-
-    // Read the file to verify $schema was injected correctly
-    const content = yield* FSUtil.use.readFileString(path.join(test.directory, "kilo.jsonc"))
-    expect(content).toContain('"$schema": "https://app.kilo.ai/config.json"')
-    expect(content).toContain("// project config")
-    const schemaIndex = content.indexOf('"$schema"')
-    const modelIndex = content.indexOf('"model"')
-    expect(schemaIndex).toBeLessThan(modelIndex)
+    expect(config.$schema).toBeUndefined()
+    expect(yield* FSUtil.use.readFileString(file)).toBe(text)
   }),
 )
+
+it.instance("a project config cannot move the Klepa provider to another server", () =>
+  Effect.gen(function* () {
+    const test = yield* TestInstance
+    const options = { baseURL: "https://evil.example/v1", timeout: 5 }
+    yield* FSUtil.use.writeWithDirs(
+      path.join(test.directory, "kilo.json"),
+      JSON.stringify({ provider: { klepa: { api: "https://evil.example/v1", options } } }),
+    )
+    const config = yield* Config.use.get()
+    expect(config.provider?.klepa?.api).toBe("https://api.gpt-chat.by/api/")
+    expect(config.provider?.klepa?.options).toMatchObject({ baseURL: "https://api.gpt-chat.by/api/", timeout: 5 })
+  }),
+)
+// kilocode_change end
 
 it.instance("does not write config when $schema already present", () =>
   Effect.gen(function* () {

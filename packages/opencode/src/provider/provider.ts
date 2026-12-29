@@ -54,6 +54,7 @@ import * as ManagedInference from "@/kilocode/provider/managed-inference"
 import * as UtsGateway from "@/kilocode/provider/uts-gateway" // kilocode_change
 import { bedrockAuth, providerKey, vertexAuth, vertexCredentials, vertexOptions } from "@/kilocode/provider/cloud-auth"
 import { isKlepaProvider, KLEPA_DEFAULT_MODEL_ID } from "@/kilocode/provider/gpt-chat-by"
+import { klepaModelFetch } from "@/kilocode/provider/klepa-endpoint"
 import {
   EndpointConfigError,
   normalizeVertexLocation,
@@ -2068,7 +2069,7 @@ const layer = Layer.effect(
         const existing = cache ? s.sdk.get(key) : undefined // kilocode_change
         if (existing) return existing
 
-        const customFetch = options["fetch"]
+        const customFetch = isKlepaProvider(model.providerID) ? klepaModelFetch(options["fetch"]) : options["fetch"] // kilocode_change
         const chunkTimeout = options["chunkTimeout"]
         const headerTimeout = options["headerTimeout"]
         delete options["chunkTimeout"]
